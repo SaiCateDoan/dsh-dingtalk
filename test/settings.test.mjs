@@ -270,31 +270,49 @@ test('packaged web factory registers a localized Settings section without Client
       },
     }
   })
-  let dictionary
+  const dictionaries = new Map()
+  const entries = new Map()
   let locale = 'en'
-  let section
+  let injecting
   client.apply({
     effect: (setup) => setup(),
     locale: {
-      register(_ns, data) {
-        dictionary = data
+      register(ns, data) {
+        dictionaries.set(ns, data)
       },
-      bind: () => (key) => dictionary[locale][key],
+      bind: (ns) => (key) => dictionaries.get(ns)[locale][key],
     },
     slots: {
       inject(name, setup) {
-        assert.equal(name, 'settings.section')
+        injecting = name
         setup()
       },
       register(options, component) {
-        section = options
+        assert.equal(options.name, injecting)
+        entries.set(options.name, options)
         assert.equal(typeof component, 'function')
       },
     },
   })
+  const section = entries.get('settings.section')
   assert.equal(section.id, 'dsh-dingtalk')
   assert.equal(section.label(), 'DingTalk')
   locale = 'zh'
   assert.equal(section.label(), '钉钉')
-  assert.deepEqual(Object.keys(dictionary.zh).sort(), Object.keys(dictionary.en).sort())
+  assert.deepEqual(
+    Object.keys(dictionaries.get(section.locale).zh).sort(),
+    Object.keys(dictionaries.get(section.locale).en).sort(),
+  )
+  const nav = entries.get('sidebar.panellist')
+  const main = entries.get('main')
+  assert.equal(nav.id, 'dsh-dingtalk')
+  assert.equal(main.key, nav.id)
+  assert.equal(nav.locale, main.locale)
+  assert.equal(nav.label(), '钉钉')
+  locale = 'en'
+  assert.equal(nav.label(), 'DingTalk')
+  assert.deepEqual(
+    Object.keys(dictionaries.get(main.locale).zh).sort(),
+    Object.keys(dictionaries.get(main.locale).en).sort(),
+  )
 })

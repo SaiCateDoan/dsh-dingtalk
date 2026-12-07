@@ -18,6 +18,8 @@ import {
 } from './accounts.js'
 import { Config } from './config.js'
 import { registerDingTalkSettings } from './settings.js'
+import { registerDwsConsole } from './dws-console.js'
+import { registerDwsConsoleLogin } from './dws-console-login.js'
 import { DIGITAL_EMPLOYEE_OUTPUT_TOOLS, DigitalEmployeeOutput } from './digital-employee-output.js'
 import type { DigitalEmployeeBusinessEvent } from './digital-employee-business-events.js'
 import type { InboundMessage } from './stream.js'
@@ -71,6 +73,8 @@ export { Config }
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
   registerDingTalkSettings(ctx, config)
+  registerDwsConsoleLogin(ctx)
+  registerDwsConsole(ctx)
   const log = (line: string) => console.log(`[dsh-dingtalk ${new Date().toTimeString().slice(0, 8)}] ${line}`)
 
   const credentialProvider = (ctx as any).credentials as

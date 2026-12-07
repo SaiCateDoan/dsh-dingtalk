@@ -440,9 +440,1201 @@ window.__ModuleLoader__.load({
       )
     }
 
+    const consoleNs = 'dsh-dingtalk-console'
+    const consoleDictionaries = {
+      en: {
+        refreshedAt: 'Last refreshed: {time}',
+        notRefreshed: 'Not refreshed yet',
+        nav: 'DingTalk',
+        intro: 'Sign in to a DingTalk organization and manage its digital employees.',
+        account: 'DingTalk account',
+        region: 'DingTalk edition',
+        cn: 'Mainland China',
+        intl: 'International',
+        signIn: 'Sign in with DingTalk',
+        addAccount: 'Sign in to another account',
+        profile: 'DingTalk account profile',
+        profileOption: '{name} ({profile})',
+        authenticated: 'This account is signed in.',
+        notAuthenticated: 'This account is not signed in. Sign in again to manage its employees.',
+        expiredToken: 'The access token has expired. Sign in again to manage this account’s employees.',
+        audienceUnknown:
+          'DWS has not shown the current publish audience. Verify the visibility in DingTalk before publishing, or set a new visibility below.',
+        audienceVerified: 'Draft visibility reported by DingTalk: {visibility}.',
+        audienceChecking: 'Checking draft visibility…',
+        audienceLastSaved:
+          'Last saved from this view: {visibility}. Verify the current visibility before publishing if it may have changed elsewhere.',
+        audienceSelected: '{users} user IDs and {departments} department IDs',
+        confirmAudienceUnknown:
+          'The current audience has not been verified. Continue only if you have verified visibility in DingTalk.',
+        confirmAudienceSaved: 'Last saved from this view: {visibility}. Changes made elsewhere are not reflected here.',
+        checkingAccount: 'Checking account sign-in…',
+        accountCheckFailed: 'Could not check sign-in for this account. Refresh accounts to try again.',
+        manage: 'Manage',
+        closeDetails: 'Close details',
+        newVisibility: 'New visibility',
+        selectVisibility: 'Select visibility',
+        running: 'Running',
+        notRunning: 'Stopped',
+        serviceStarting: 'Starting',
+        unknown: 'Unknown',
+        publishedState: 'Published',
+        draft: 'Draft',
+        offline: 'Offline',
+        restartRequired: 'The connection is registered but not running yet. Restart the DSH host to activate it.',
+        noAccounts: 'No signed-in accounts. Sign in to list or create digital employees.',
+        missingCli: 'DingTalk WorkSpace (DWS) CLI is not available on the DSH host. Install it there, then refresh.',
+        refreshAccounts: 'Refresh accounts',
+        refreshList: 'Refresh list',
+        cancelLogin: 'Cancel sign-in',
+        openAuthorization: 'Open DingTalk authorization',
+        authorizationCode: 'Authorization code:',
+        awaiting: 'Open DingTalk to authorize sign-in. Enter the code if prompted, then return here.',
+        starting: 'Starting DingTalk sign-in…',
+        succeeded: 'DingTalk sign-in completed.',
+        cancelled: 'DingTalk sign-in cancelled.',
+        logCli: 'DWS CLI is unavailable on the DSH host.',
+        logDenied: 'DingTalk sign-in failed or was denied. Try signing in again.',
+        logTimeout: 'DingTalk sign-in expired. Start again to get a new code.',
+        logOutput:
+          'This version of DWS CLI did not provide a supported authorization link. Update the CLI and try again.',
+        pollError: 'Could not check sign-in. Refresh accounts to check again.',
+        employees: 'Digital employees',
+        empty: 'No digital employees on this page.',
+        previous: 'Previous page',
+        next: 'Next page',
+        page: 'Page {page}',
+        createTitle: 'Create a digital employee',
+        create: 'Create employee',
+        name: 'Name',
+        description: 'Description',
+        details: 'Manage {employee}',
+        employeeId: 'Employee ID',
+        visibility: 'Visibility',
+        all: 'Entire organization',
+        partial: 'Selected people or departments',
+        userIds: 'User IDs (one per line)',
+        deptIds: 'Department IDs (one per line)',
+        saveVisibility: 'Save visibility',
+        visibilityHint:
+          'Saving replaces the current visibility rules. For restricted access, include everyone who should keep access.',
+        publish: 'Publish',
+        connect: 'Connect to DSH',
+        stop: 'Stop DSH connection',
+        status: 'Check connection status',
+        connection: 'Connection status: {status}',
+        noStatus: 'DWS did not report a connection status.',
+        loading: 'Loading…',
+        working: 'Working…',
+        cancel: 'Cancel',
+        confirm: 'Confirm',
+        confirmCreate: 'Create “{employee}” in DingTalk account “{profile}”?',
+        confirmVisibility: 'Replace visibility for “{employee}” in “{profile}” with “{visibility}”?',
+        confirmPublish: 'Publish “{employee}” in “{profile}” to the people allowed by its visibility rules?',
+        confirmConnect: 'Connect “{employee}” in “{profile}” to this DSH host?',
+        confirmStop:
+          'Stop the DSH connection for “{employee}” in “{profile}”? The employee will no longer be able to use this DSH connection.',
+        created: 'Digital employee created: {employee}.',
+        visibilitySaved: 'Visibility rules saved.',
+        published: 'Digital employee published.',
+        connected: 'DWS accepted the connection request. Check the connection status to verify it.',
+        stopped: 'DWS accepted the stop request. Check the connection status to verify it.',
+        invalidCreate: 'Enter a name (1–30 characters) and description (1–300 characters) without control characters.',
+        invalidVisibility:
+          'Enter at least one user or department ID. Use up to 100 IDs per list; each ID must start with a letter or number and contain only letters, numbers, periods, underscores, or hyphens (maximum 128 characters).',
+        invalid: 'Check the values you entered and try again.',
+        confirmation_required: 'Confirm the operation before continuing.',
+        unavailable: 'The DingTalk console is not available in this profile.',
+        profile_not_found: 'This account profile is no longer available. Refresh accounts and sign in again if needed.',
+        busy: 'Another DingTalk operation is in progress. Wait for it to finish and try again.',
+        not_bound: 'This employee is not connected to this DSH host.',
+        forbidden: 'This DSH browser session is not allowed to perform that operation.',
+        failed: 'The DingTalk request failed. Refresh to check the current state before retrying.',
+        outcome_unknown:
+          'DingTalk may have applied the change, but the result could not be confirmed. Refresh and check the current state before trying again.',
+      },
+      zh: {
+        refreshedAt: '上次刷新：{time}',
+        notRefreshed: '尚未刷新',
+        nav: '钉钉',
+        intro: '登录钉钉组织，管理该组织的数字员工。',
+        account: '钉钉账号',
+        region: '钉钉版本',
+        cn: '中国大陆版',
+        intl: '国际版',
+        signIn: '登录钉钉',
+        addAccount: '登录其他账号',
+        profile: '钉钉账号配置',
+        profileOption: '{name}（{profile}）',
+        authenticated: '此账号已登录。',
+        notAuthenticated: '此账号未登录。请重新登录后管理数字员工。',
+        expiredToken: '访问令牌已过期，请重新登录后管理此账号的数字员工。',
+        audienceUnknown: 'DWS 未显示当前发布受众。请先在钉钉中核对可见范围，或在下方设置新的范围。',
+        audienceVerified: '钉钉返回的草稿可见范围：{visibility}。',
+        audienceChecking: '正在查询草稿可见范围…',
+        audienceLastSaved: '在此页面上次保存的范围：{visibility}。若可能在其他位置有改动，请在发布前核对当前范围。',
+        audienceSelected: '{users} 个用户 ID、{departments} 个部门 ID',
+        confirmAudienceUnknown: '当前受众未核实。请先在钉钉中核对可见范围，再继续发布。',
+        confirmAudienceSaved: '在此页面上次保存的范围：{visibility}。不包含其他位置的更改。',
+        checkingAccount: '正在检查账号登录状态…',
+        accountCheckFailed: '无法检查此账号的登录状态，请刷新账号重试。',
+        manage: '管理',
+        closeDetails: '关闭详情',
+        newVisibility: '新的可见范围',
+        selectVisibility: '请选择可见范围',
+        running: '运行中',
+        notRunning: '已停止',
+        serviceStarting: '正在启动',
+        unknown: '未知',
+        publishedState: '已发布',
+        draft: '草稿',
+        offline: '已下线',
+        restartRequired: '连接已注册但尚未运行，请重启 DSH 主机以启用。',
+        noAccounts: '暂无已登录账号。登录后可查看或创建数字员工。',
+        missingCli: 'DSH 主机上无法使用 DingTalk WorkSpace（DWS）CLI。请在主机上安装后刷新。',
+        refreshAccounts: '刷新账号',
+        refreshList: '刷新列表',
+        cancelLogin: '取消登录',
+        openAuthorization: '打开钉钉授权页面',
+        authorizationCode: '授权码：',
+        awaiting: '请打开钉钉完成授权。如页面提示，请输入授权码，完成后返回此处。',
+        starting: '正在启动钉钉登录…',
+        succeeded: '钉钉登录成功。',
+        cancelled: '已取消钉钉登录。',
+        logCli: 'DSH 主机上无法使用 DWS CLI。',
+        logDenied: '钉钉登录失败或未获授权，请重新登录。',
+        logTimeout: '钉钉登录已过期。请重新登录以获取新的授权码。',
+        logOutput: '此版本的 DWS CLI 未提供受支持的授权链接。请更新 CLI 后重试。',
+        pollError: '无法查询登录进度，请刷新账号重试。',
+        employees: '数字员工',
+        empty: '本页没有数字员工。',
+        previous: '上一页',
+        next: '下一页',
+        page: '第 {page} 页',
+        createTitle: '创建数字员工',
+        create: '创建员工',
+        name: '名称',
+        description: '简介',
+        details: '管理「{employee}」',
+        employeeId: '员工 ID',
+        visibility: '可见范围',
+        all: '整个组织',
+        partial: '指定人员或部门',
+        userIds: '用户 ID（每行一个）',
+        deptIds: '部门 ID（每行一个）',
+        saveVisibility: '保存可见范围',
+        visibilityHint: '保存将覆盖当前可见范围。如选择指定人员或部门，请包含所有应保留使用权限的人员。',
+        publish: '发布',
+        connect: '连接到 DSH',
+        stop: '停止 DSH 连接',
+        status: '查询连接状态',
+        connection: '连接状态：{status}',
+        noStatus: 'DWS 未返回连接状态。',
+        loading: '正在加载…',
+        working: '正在处理…',
+        cancel: '取消',
+        confirm: '确认',
+        confirmCreate: '在钉钉账号「{profile}」中创建「{employee}」？',
+        confirmVisibility: '将「{profile}」中的「{employee}」的可见范围替换为「{visibility}」？',
+        confirmPublish: '发布「{profile}」中的「{employee}」？可见范围内的人员将可以使用该员工。',
+        confirmConnect: '将「{profile}」中的「{employee}」连接到此 DSH 主机？',
+        confirmStop: '停止「{profile}」中的「{employee}」的 DSH 连接？停止后，该员工将无法通过此连接使用 DSH。',
+        created: '已创建数字员工「{employee}」。',
+        visibilitySaved: '已保存可见范围。',
+        published: '已发布数字员工。',
+        connected: 'DWS 已接受连接请求。请查询连接状态以确认结果。',
+        stopped: 'DWS 已接受停止请求。请查询连接状态以确认结果。',
+        invalidCreate: '请输入 1–30 个字符的名称和 1–300 个字符的简介，请勿输入控制字符。',
+        invalidVisibility:
+          '请至少输入一个用户或部门 ID。每个列表最多 100 个 ID；ID 须以字母或数字开头，只能包含字母、数字、句点、下划线或短横线，最长 128 个字符。',
+        invalid: '请检查输入后重试。',
+        confirmation_required: '请确认操作后再继续。',
+        unavailable: '当前配置无法使用钉钉控制台。',
+        profile_not_found: '此账号配置已不可用。请刷新账号，必要时重新登录。',
+        busy: '另一个钉钉操作正在进行，请稍后重试。',
+        not_bound: '此员工未连接到此 DSH 主机。',
+        forbidden: '当前 DSH 浏览器会话无权执行此操作。',
+        failed: '钉钉请求失败。重试前请先刷新并确认当前状态。',
+        outcome_unknown: '钉钉可能已应用更改，但无法确认结果。请刷新并检查当前状态后再重试。',
+      },
+    }
+
+    const consoleStyles = `
+      .dsh-dingtalk-console { height: 100%; overflow: auto; box-sizing: border-box; padding: 28px clamp(20px, 4vw, 48px) 48px; color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 20px; }
+      .dsh-dingtalk-console .ddc-content { max-inline-size: 960px; margin-inline: auto; }
+      .dsh-dingtalk-console section { margin-block-start: 28px; }
+      .dsh-dingtalk-console :is(h1,h2,h3,p,dl,dd,ul) { margin: 0; }
+      .dsh-dingtalk-console h1 { font-size: 24px; line-height: 32px; font-weight: 600; }
+      .dsh-dingtalk-console h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+      .dsh-dingtalk-console h3 { font-size: 14px; line-height: 20px; font-weight: 600; }
+      .dsh-dingtalk-console :is(p,dl) { color: var(--dsw-alias-label-secondary); }
+      .dsh-dingtalk-console .ddc-stack { display: grid; gap: 10px; min-inline-size: 0; }
+      .dsh-dingtalk-console .ddc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .dsh-dingtalk-console .ddc-between { justify-content: space-between; }
+      .dsh-dingtalk-console :is(input,select,textarea,button) { font: inherit; color: inherit; background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; min-block-size: 32px; box-sizing: border-box; padding: 5px 10px; max-inline-size: 100%; }
+      .dsh-dingtalk-console button { cursor: pointer; }
+      .dsh-dingtalk-console button.ddc-primary { border-color: transparent; color: var(--dsw-alias-label-primary-foreground); background: var(--dsw-alias-button-primary-fill); }
+      .dsh-dingtalk-console button.ddc-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
+      .dsh-dingtalk-console button.ddc-danger { color: var(--dsw-alias-state-error-primary); }
+      .dsh-dingtalk-console button:not(.ddc-primary):hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsh-dingtalk-console button:disabled { opacity: .5; cursor: default; }
+      .dsh-dingtalk-console label { display: grid; gap: 4px; justify-items: start; }
+      .dsh-dingtalk-console label :is(input,textarea) { inline-size: min(100%, 34rem); }
+      .dsh-dingtalk-console textarea { resize: vertical; }
+      .dsh-dingtalk-console fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+      .dsh-dingtalk-console fieldset legend { padding: 0; margin-block-end: 6px; }
+      .dsh-dingtalk-console summary { cursor: pointer; padding-block: 5px; }
+      .dsh-dingtalk-console details[open] summary { margin-block-end: 8px; }
+      .dsh-dingtalk-console .ddc-card { padding: 12px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; }
+      .dsh-dingtalk-console .ddc-list { list-style: none; padding: 0; }
+      .dsh-dingtalk-console .ddc-list li { overflow-wrap: anywhere; }
+      .dsh-dingtalk-console .ddc-inline-detail { border-block-start: 1px solid var(--dsw-alias-border-l2); padding-block-start: 12px; }
+      .dsh-dingtalk-console li > .ddc-row button { margin-inline-start: auto; }
+      .dsh-dingtalk-console :is([role=alert], a, code, select) { overflow-wrap: anywhere; }
+      .dsh-dingtalk-console a { color: var(--dsw-alias-link); text-decoration: underline; }
+      .dsh-dingtalk-console [role=alert] { color: var(--dsw-alias-state-error-primary); }
+      .dsh-dingtalk-console dialog { box-sizing: border-box; inline-size: min(calc(100% - 32px), 440px); padding: 20px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; overflow-wrap: anywhere; }
+      .dsh-dingtalk-console dialog::backdrop { background: var(--dsw-alias-bg-mask-1); }
+      .dsh-dingtalk-console dialog .ddc-row { justify-content: flex-end; }
+      @media (pointer: coarse) { .dsh-dingtalk-console :is(input,textarea,select) { font-size: max(1em, 16px); } }
+    `
+    const activeLogin = (state) => state === 'starting' || state === 'awaiting_authorization'
+    const loginReasons = {
+      cli_unavailable: 'logCli',
+      authorization_failed: 'logDenied',
+      timeout: 'logTimeout',
+      unsupported_output: 'logOutput',
+    }
+    const consoleErrors = new Set([
+      'invalid',
+      'confirmation_required',
+      'unavailable',
+      'failed',
+      'profile_not_found',
+      'outcome_unknown',
+      'busy',
+      'not_bound',
+      'forbidden',
+    ])
+    const errorKey = (error) => (consoleErrors.has(error?.message) ? error.message : 'failed')
+
+    async function consoleRequest(path, signal, payload) {
+      const response = await fetch(new URL('api/dsh-dingtalk/' + path, document.baseURI), {
+        signal,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        ...(payload === undefined
+          ? {}
+          : {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(payload),
+            }),
+      })
+      if (response.status === 401 || response.status === 403) throw new Error('forbidden')
+      const body = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(body?.error || (response.status === 404 ? 'unavailable' : 'failed'))
+      if (body === null) throw new Error('failed')
+      return body
+    }
+
+    // Per-tab memory only. Never cache login challenges or write responses.
+    const consoleTtl = 30 * 60 * 1000
+    const consoleCache = new Map()
+    let consoleEpoch = 0
+    const cacheKey = (path, payload) => JSON.stringify([path, payload])
+    const cached = (path, payload) => consoleCache.get(cacheKey(path, payload))
+    function invalidateConsole(predicate) {
+      ++consoleEpoch
+      for (const key of consoleCache.keys()) if (predicate(...JSON.parse(key))) consoleCache.delete(key)
+    }
+    async function consoleRead(path, signal, payload, force = false) {
+      const key = cacheKey(path, payload)
+      const entry = consoleCache.get(key)
+      if (!force && entry && !entry.stale && Date.now() - entry.at < consoleTtl) return entry
+      const epoch = consoleEpoch
+      try {
+        const value = await consoleRequest(path, signal, payload)
+        const result = { value, at: Date.now() }
+        if (!signal.aborted && epoch === consoleEpoch) {
+          consoleCache.delete(key)
+          consoleCache.set(key, result)
+          if (consoleCache.size > 200) consoleCache.delete(consoleCache.keys().next().value)
+        }
+        return result
+      } catch (error) {
+        if (error?.message === 'forbidden') invalidateConsole(() => true)
+        throw error
+      }
+    }
+    const refreshLabel = (t, at) => (at ? t('refreshedAt', { time: new Date(at).toLocaleString() }) : t('notRefreshed'))
+
+    function useConsoleRequest() {
+      const current = React.useRef(null)
+      const [busy, setBusy] = React.useState(false)
+      React.useEffect(
+        () => () => {
+          current.current?.abort()
+          current.current = null
+        },
+        [],
+      )
+      const run = React.useCallback(async (operation, onError) => {
+        if (current.current) return
+        const controller = new AbortController()
+        current.current = controller
+        setBusy(true)
+        try {
+          await operation(controller.signal)
+        } catch (error) {
+          if (!controller.signal.aborted) onError(errorKey(error))
+        } finally {
+          if (current.current === controller) {
+            current.current = null
+            setBusy(false)
+          }
+        }
+      }, [])
+      return { busy, run }
+    }
+
+    function verificationLink(raw) {
+      try {
+        const url = new URL(raw)
+        return url.protocol === 'https:' &&
+          !url.username &&
+          !url.password &&
+          !url.port &&
+          /^login\.dingtalk\.(?:com|io)$/i.test(url.hostname)
+          ? url.href
+          : undefined
+      } catch {
+        return undefined
+      }
+    }
+
+    function ConsoleIcon({ size = 16 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true },
+        h('path', {
+          d: 'M3 3.5c2.5 6 7.5 8.2 13.4 9L14 16h2.6L15 21l6-7.2h-3.1l2.2-3.4c.8-1.3.1-2.3-1.3-2.6C13.4 6.9 8 5.4 3 3.5Zm1.1 5.4c1.3 3.4 4.6 5.7 8.7 6.4l1.4-2c-3.9-.7-7.5-2-10.1-4.4Zm2.5 5.4c1.1 2.2 2.8 3.4 5.1 3.9l1.1-1.8c-2.3-.3-4.4-1-6.2-2.1Z',
+        }),
+      )
+    }
+
+    function ConsolePage({ t }) {
+      const [cli, setCli] = React.useState(() => cached('dws/status')?.value ?? null)
+      const [accountAt, setAccountAt] = React.useState(() => cached('dws/accounts')?.at)
+      const [accounts, setAccounts] = React.useState(() => cached('dws/accounts')?.value.accounts ?? [])
+      const [profile, setProfile] = React.useState(() => {
+        const rows = cached('dws/accounts')?.value.accounts ?? []
+        return rows.find((item) => item.current)?.profile ?? rows[0]?.profile ?? ''
+      })
+      const [region, setRegion] = React.useState('cn')
+      const [login, setLogin] = React.useState({ state: 'idle' })
+      const [issue, setIssue] = React.useState('')
+      const [pollFailed, setPollFailed] = React.useState(false)
+      const [refreshKey, setRefreshKey] = React.useState(0)
+      const [accountAuth, setAccountAuth] = React.useState(null)
+      const { run, busy } = useConsoleRequest()
+      const isLoggingIn = activeLogin(login.state)
+      const refreshAccounts = React.useCallback(async (signal, preferCurrent = false, force = false) => {
+        const { value: status, at: statusAt } = await consoleRead('dws/status', signal, undefined, force)
+        if (signal.aborted) return
+        setCli(status)
+        const snapshot = status.installed ? await consoleRead('dws/accounts', signal, undefined, force) : null
+        const next = snapshot?.value.accounts ?? []
+        if (signal.aborted) return
+        setAccounts(next)
+        setAccountAt(snapshot?.at ?? statusAt)
+        setProfile((previous) => {
+          const current = next.find((account) => account.current)?.profile
+          if (preferCurrent && current) return current
+          return next.some((account) => account.profile === previous) ? previous : (current ?? next[0]?.profile ?? '')
+        })
+      }, [])
+      const refresh = React.useCallback(
+        (force = false) => {
+          setIssue('')
+          void run(async (signal) => {
+            if (force) {
+              invalidateConsole((path, payload) => path !== 'dws/employee' || payload?.action !== 'status')
+              // Keep a marker for statuses previously requested so expanded rows revalidate them too.
+              for (const [key, entry] of consoleCache) consoleCache.set(key, { ...entry, stale: true })
+            }
+            await refreshAccounts(signal, false, force)
+            const state = await consoleRequest('login', signal)
+            if (!signal.aborted) {
+              setLogin(state)
+              setPollFailed(false)
+              setRefreshKey((value) => value + 1)
+            }
+          }, setIssue)
+        },
+        [run, refreshAccounts],
+      )
+      React.useEffect(() => {
+        refresh()
+        const timer = setInterval(() => {
+          const snapshot = cached('dws/accounts') ?? cached('dws/status')
+          if (!snapshot || Date.now() - snapshot.at >= consoleTtl) refresh(true)
+        }, 30_000)
+        return () => clearInterval(timer)
+      }, [refresh])
+
+      React.useEffect(() => {
+        if (!profile) return
+        const controller = new AbortController()
+        const cachedAuth = cached('dws/auth-status', { profile })
+        if (cachedAuth && Date.now() - cachedAuth.at < consoleTtl) setAccountAuth(cachedAuth.value)
+        consoleRead('dws/auth-status', controller.signal, { profile }).then(
+          ({ value }) => {
+            if (!controller.signal.aborted) setAccountAuth(value)
+          },
+          (error) => {
+            if (controller.signal.aborted) return
+            const forbidden = errorKey(error) === 'forbidden'
+            if (forbidden) {
+              setAccounts([])
+              setAccountAt(undefined)
+              setProfile('')
+              setIssue('forbidden')
+            }
+            setAccountAuth({ profile, error: true })
+          },
+        )
+        return () => controller.abort()
+      }, [profile, refreshKey])
+
+      React.useEffect(() => {
+        if (!isLoggingIn || busy || pollFailed) return
+        const controller = new AbortController()
+        let timer
+        const poll = async () => {
+          try {
+            const next = await consoleRequest('login', controller.signal)
+            if (controller.signal.aborted) return
+            setLogin(next)
+            if (activeLogin(next.state)) timer = setTimeout(poll, 1000)
+            else if (next.state === 'succeeded') {
+              void run(async (signal) => {
+                invalidateConsole(() => true)
+                await refreshAccounts(signal, true, true)
+                if (!signal.aborted) setRefreshKey((value) => value + 1)
+              }, setIssue)
+            }
+          } catch {
+            if (!controller.signal.aborted) setPollFailed(true)
+          }
+        }
+        timer = setTimeout(poll, 1000)
+        return () => {
+          clearTimeout(timer)
+          controller.abort()
+        }
+      }, [isLoggingIn, busy, pollFailed, run, refreshAccounts])
+
+      const updateLogin = (action) => {
+        setIssue('')
+        void run(async (signal) => {
+          const next = await consoleRequest('login/' + action, signal, action === 'start' ? { region } : {})
+          if (signal.aborted) return
+          setPollFailed(false)
+          setLogin(next)
+          if (next.state === 'succeeded') {
+            invalidateConsole(() => true)
+            await refreshAccounts(signal, true, true)
+            if (!signal.aborted) setRefreshKey((value) => value + 1)
+          }
+        }, setIssue)
+      }
+      const loginMessage = {
+        starting: 'starting',
+        awaiting_authorization: 'awaiting',
+        succeeded: 'succeeded',
+        cancelled: 'cancelled',
+        failed: Object.hasOwn(loginReasons, login.reason) ? loginReasons[login.reason] : 'logDenied',
+      }[login.state]
+      const link = login.state === 'awaiting_authorization' && verificationLink(login.verificationUrl)
+      const auth = profile && accountAuth?.profile === profile ? accountAuth : null
+      const canManage = auth?.authenticated === true && auth.tokenValid !== false
+      return h(
+        'div',
+        { className: 'dsh-dingtalk-console' },
+        h('style', null, consoleStyles),
+        h(
+          'div',
+          { className: 'ddc-content' },
+          h('header', null, h('h1', null, t('nav')), h('p', null, t('intro'))),
+          h(
+            'section',
+            { className: 'ddc-stack', 'aria-busy': busy },
+            h(
+              'div',
+              { className: 'ddc-row ddc-between' },
+              h('h2', null, t('account')),
+              h('button', { type: 'button', disabled: busy, onClick: () => refresh(true) }, t('refreshAccounts')),
+            ),
+            h('p', null, refreshLabel(t, accountAt)),
+            !cli && busy && h('p', { role: 'status' }, t('loading')),
+            cli?.installed === false && h('p', null, t('missingCli')),
+            cli?.installed && accounts.length === 0 && h('p', null, t('noAccounts')),
+            accounts.length > 0 &&
+              h(
+                'label',
+                null,
+                t('profile'),
+                h(
+                  'select',
+                  { value: profile, onChange: (event) => setProfile(event.target.value) },
+                  accounts.map((account) => {
+                    const name = [account.corpName, account.userName].filter(Boolean).join(' · ')
+                    return h(
+                      'option',
+                      { key: account.profile, value: account.profile },
+                      name ? t('profileOption', { name, profile: account.profile }) : account.profile,
+                    )
+                  }),
+                ),
+              ),
+            profile &&
+              h(
+                'p',
+                { role: auth?.error ? 'alert' : 'status' },
+                t(
+                  !auth
+                    ? 'checkingAccount'
+                    : auth.error
+                      ? 'accountCheckFailed'
+                      : !auth.authenticated
+                        ? 'notAuthenticated'
+                        : auth.tokenValid === false
+                          ? 'expiredToken'
+                          : 'authenticated',
+                ),
+              ),
+            cli?.installed &&
+              !isLoggingIn &&
+              h(
+                'form',
+                {
+                  className: 'ddc-row',
+                  onSubmit: (event) => {
+                    event.preventDefault()
+                    updateLogin('start')
+                  },
+                },
+                h(
+                  'label',
+                  null,
+                  t('region'),
+                  h(
+                    'select',
+                    { disabled: busy, value: region, onChange: (event) => setRegion(event.target.value) },
+                    ['cn', 'intl'].map((option) => h('option', { key: option, value: option }, t(option))),
+                  ),
+                ),
+                h(
+                  'button',
+                  { className: 'ddc-sign-in', disabled: busy, type: 'submit' },
+                  t(accounts.length ? 'addAccount' : 'signIn'),
+                ),
+              ),
+            loginMessage && h('p', { role: login.state === 'failed' ? 'alert' : 'status' }, t(loginMessage)),
+            link &&
+              h(
+                'div',
+                { className: 'ddc-row' },
+                h('a', { href: link, target: '_blank', rel: 'noreferrer noopener' }, t('openAuthorization')),
+                login.userCode && h('span', null, t('authorizationCode'), ' ', h('code', null, login.userCode)),
+              ),
+            isLoggingIn &&
+              h(
+                'div',
+                null,
+                h('button', { type: 'button', disabled: busy, onClick: () => updateLogin('cancel') }, t('cancelLogin')),
+              ),
+            pollFailed && h('p', { role: 'alert' }, t('pollError')),
+            issue && h('p', { role: 'alert' }, t(issue)),
+          ),
+          canManage && h(EmployeePanel, { key: profile, t, profile, refreshKey }),
+        ),
+      )
+    }
+
+    const idPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+    const controlCharacters = /[\x00-\x1f\x7f-\x9f]/u
+    const ids = (text) => [
+      ...new Set(
+        text
+          .split(/\r?\n/)
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ),
+    ]
+    const employeeName = (employee) => employee.name || employee.agentUuid
+    const labelStatus = (t, status) => {
+      const known = {
+        running: 'running',
+        stopped: 'notRunning',
+        starting: 'serviceStarting',
+        unknown: 'unknown',
+        published: 'publishedState',
+        online: 'publishedState',
+        draft: 'draft',
+        dev: 'draft',
+        offline: 'offline',
+      }
+      return typeof status === 'string' && Object.hasOwn(known, status.toLowerCase())
+        ? t(known[status.toLowerCase()])
+        : t('unknown')
+    }
+
+    function ConfirmDialog({ t, title, text, note, onConfirm, onCancel }) {
+      const dialog = React.useRef(null)
+      const cancel = React.useRef(null)
+      const titleId = React.useId()
+      const textId = React.useId()
+      React.useEffect(() => {
+        const element = dialog.current
+        const previous = element.ownerDocument.activeElement
+        element.showModal()
+        cancel.current?.focus()
+        return () => {
+          if (element.open) element.close()
+          if (previous?.isConnected) previous.focus()
+        }
+      }, [])
+      return h(
+        'dialog',
+        {
+          ref: dialog,
+          'aria-labelledby': titleId,
+          'aria-describedby': textId,
+          onCancel: (event) => {
+            event.preventDefault()
+            onCancel()
+          },
+        },
+        h(
+          'div',
+          { className: 'ddc-stack' },
+          h('h2', { id: titleId }, title),
+          h('div', { id: textId, className: 'ddc-stack' }, h('p', null, text), note && h('p', null, note)),
+          h(
+            'div',
+            { className: 'ddc-row' },
+            h('button', { type: 'button', ref: cancel, onClick: onCancel }, t('cancel')),
+            h('button', { type: 'button', className: 'ddc-primary', onClick: onConfirm }, t('confirm')),
+          ),
+        ),
+      )
+    }
+
+    function EmployeePanel({ t, profile, refreshKey }) {
+      const [page, setPage] = React.useState(1)
+      const [revision, setRevision] = React.useState(0)
+      const [list, setList] = React.useState(
+        () => cached('dws/employee', { action: 'list', profile, page: 1, pageSize: 20 })?.value ?? null,
+      )
+      const [listAt, setListAt] = React.useState(
+        () => cached('dws/employee', { action: 'list', profile, page: 1, pageSize: 20 })?.at,
+      )
+      const [listIssue, setListIssue] = React.useState('')
+      const [selected, setSelected] = React.useState(null)
+      const [confirmation, setConfirmation] = React.useState(null)
+      const [feedback, setFeedback] = React.useState(null)
+      const [connection, setConnection] = React.useState(null)
+      const [lastVisibility, setLastVisibility] = React.useState(null)
+      const [remoteAudience, setRemoteAudience] = React.useState(null)
+      const [createOpen, setCreateOpen] = React.useState(false)
+      const [name, setName] = React.useState('')
+      const [description, setDescription] = React.useState('')
+      const [visibility, setVisibility] = React.useState('')
+      const [users, setUsers] = React.useState('')
+      const [departments, setDepartments] = React.useState('')
+      const { run, busy } = useConsoleRequest()
+      const pendingList = !listIssue && !list
+      const clearSelected = () => {
+        setSelected(null)
+        setRemoteAudience(null)
+        setConnection(null)
+        setVisibility('')
+        setUsers('')
+        setDepartments('')
+      }
+      React.useEffect(() => {
+        const controller = new AbortController()
+        const payload = { action: 'list', profile, page, pageSize: 20 }
+        setListIssue('')
+        consoleRead('dws/employee', controller.signal, payload).then(
+          ({ value, at }) => {
+            if (!controller.signal.aborted) {
+              setList(value)
+              setListAt(at)
+            }
+          },
+          (error) => {
+            if (!controller.signal.aborted) setListIssue(errorKey(error))
+          },
+        )
+        return () => controller.abort()
+      }, [profile, page, revision, refreshKey])
+
+      const selectedId = selected?.agentUuid
+      React.useEffect(() => {
+        if (!selectedId) return
+        const controller = new AbortController()
+        consoleRead('dws/employee', controller.signal, { action: 'audience', profile, agentUuid: selectedId }).then(
+          ({ value, at }) => {
+            if (!controller.signal.aborted) setRemoteAudience({ ...value, agentUuid: selectedId, at })
+          },
+          () => {
+            if (!controller.signal.aborted) setRemoteAudience({ agentUuid: selectedId })
+          },
+        )
+        return () => controller.abort()
+      }, [profile, selectedId, revision, refreshKey])
+
+      React.useEffect(() => {
+        if (!selectedId) return
+        const payload = { action: 'status', profile, agentUuid: selectedId }
+        // Revalidate connection status only if the user has already requested it.
+        if (!cached('dws/employee', payload)) return
+        const controller = new AbortController()
+        consoleRead('dws/employee', controller.signal, payload).then(
+          ({ value, at }) => {
+            if (!controller.signal.aborted) setConnection({ ...value, at })
+          },
+          () => {},
+        )
+        return () => controller.abort()
+      }, [profile, selectedId, refreshKey])
+
+      const changePage = (next) => {
+        const entry = cached('dws/employee', { action: 'list', profile, page: next, pageSize: 20 })
+        setList(entry?.value ?? null)
+        setListAt(entry?.at)
+        setPage(next)
+      }
+      const refreshList = (agentUuid) => {
+        invalidateConsole(
+          (path, body) =>
+            path === 'dws/employee' &&
+            body?.profile === profile &&
+            (body.action === 'list' || !agentUuid || body.agentUuid === agentUuid),
+        )
+        setRevision((value) => value + 1)
+      }
+      const fail = (key) => setFeedback({ key, error: true })
+      const onCreate = (event) => {
+        event.preventDefault()
+        const value = name.trim()
+        const summary = description.trim()
+        if (
+          !value ||
+          !summary ||
+          [...value].length > 30 ||
+          [...summary].length > 300 ||
+          controlCharacters.test(value) ||
+          controlCharacters.test(summary)
+        ) {
+          fail('invalidCreate')
+          return
+        }
+        setConfirmation({ action: 'create', name: value, description: summary })
+      }
+      const onVisibility = (event) => {
+        event.preventDefault()
+        if (!selected || !visibility) return
+        const userIds = visibility === 'PARTIAL' ? ids(users) : []
+        const deptIds = visibility === 'PARTIAL' ? ids(departments) : []
+        if (
+          visibility === 'PARTIAL' &&
+          ((!userIds.length && !deptIds.length) ||
+            [userIds, deptIds].some((group) => group.length > 100 || group.some((id) => !idPattern.test(id))))
+        ) {
+          fail('invalidVisibility')
+          return
+        }
+        setConfirmation({
+          action: 'visibility',
+          agentUuid: selected.agentUuid,
+          visibility,
+          ...(visibility === 'PARTIAL' ? { userIds, deptIds } : {}),
+        })
+      }
+      const perform = (details) => {
+        setConfirmation(null)
+        setFeedback(null)
+        if (details.action === 'status') setConnection(null)
+        void run(
+          async (signal) => {
+            const action = details.action
+            const { checkedAudience: _checkedAudience, ...command } = details
+            const statusPayload = { action: 'status', profile, agentUuid: details.agentUuid }
+            const result =
+              action === 'status'
+                ? await consoleRead('dws/employee', signal, statusPayload, true).then(({ value, at }) => ({
+                    ...value,
+                    at,
+                  }))
+                : await consoleRequest('dws/employee', signal, { ...command, profile, confirm: true })
+            if (signal.aborted) return
+            if (action === 'create') {
+              setName('')
+              setDescription('')
+              setCreateOpen(false)
+              if (page !== 1) changePage(1)
+              setSelected({ agentUuid: result.agentUuid, name: details.name, description: details.description })
+              setConnection(null)
+              setVisibility('')
+              setUsers('')
+              setDepartments('')
+              setFeedback({ key: 'created', args: { employee: details.name } })
+            } else if (action === 'status' || action === 'connect' || action === 'stop') {
+              setConnection(result)
+              if (action !== 'status')
+                setFeedback({
+                  key: result.restartRequired ? 'restartRequired' : action === 'connect' ? 'connected' : 'stopped',
+                })
+            } else {
+              if (action === 'visibility')
+                setLastVisibility({
+                  agentUuid: details.agentUuid,
+                  visibility: details.visibility,
+                  users: details.userIds?.length ?? 0,
+                  departments: details.deptIds?.length ?? 0,
+                })
+              setFeedback({ key: action === 'publish' ? 'published' : 'visibilitySaved' })
+            }
+            if (action !== 'status') refreshList(details.agentUuid)
+            if (action === 'connect' || action === 'stop') {
+              try {
+                const { value, at } = await consoleRead(
+                  'dws/employee',
+                  signal,
+                  {
+                    action: 'status',
+                    profile,
+                    agentUuid: details.agentUuid,
+                  },
+                  true,
+                )
+                if (!signal.aborted) setConnection({ ...value, at })
+              } catch {
+                // Keep the receipt and its restart hint when connection state cannot be verified.
+              }
+            }
+          },
+          (error) => {
+            if (error === 'outcome_unknown') {
+              refreshList(details.agentUuid)
+              if (details.action === 'connect' || details.action === 'stop') setConnection(null)
+            }
+            if (details.action === 'visibility') {
+              setLastVisibility(null)
+              setRemoteAudience({ agentUuid: details.agentUuid })
+            }
+            fail(error)
+          },
+        )
+      }
+      const draft = remoteAudience?.agentUuid === selectedId ? remoteAudience : null
+      const knownAudience =
+        draft?.visibility === 'ALL'
+          ? t('all')
+          : draft?.visibility === 'PARTIAL' && Number.isInteger(draft.userCount) && Number.isInteger(draft.deptCount)
+            ? t('audienceSelected', { users: draft.userCount, departments: draft.deptCount })
+            : undefined
+      const savedAudience =
+        lastVisibility?.agentUuid === selectedId && lastVisibility
+          ? lastVisibility.visibility === 'ALL'
+            ? t('all')
+            : t('audienceSelected', lastVisibility)
+          : undefined
+      const audienceKey = knownAudience
+        ? 'audienceVerified'
+        : !draft
+          ? 'audienceChecking'
+          : savedAudience
+            ? 'audienceLastSaved'
+            : 'audienceUnknown'
+      const audience = knownAudience ?? savedAudience
+      const confirmationText =
+        confirmation &&
+        t(
+          {
+            create: 'confirmCreate',
+            visibility: 'confirmVisibility',
+            publish: 'confirmPublish',
+            connect: 'confirmConnect',
+            stop: 'confirmStop',
+          }[confirmation.action],
+          {
+            employee: confirmation.name ?? (selected ? employeeName(selected) : ''),
+            profile,
+            visibility: t(confirmation.visibility === 'ALL' ? 'all' : 'partial'),
+          },
+        )
+      const button = (key, onClick, props = {}) =>
+        h('button', { type: 'button', disabled: busy, onClick, ...props }, t(key))
+      const confirmAction = (action) => {
+        const agentUuid = selected.agentUuid
+        if (action !== 'publish') return setConfirmation({ action, agentUuid })
+        void run(async (signal) => {
+          const { value, at } = await consoleRead(
+            'dws/employee',
+            signal,
+            { action: 'audience', profile, agentUuid },
+            true,
+          )
+          if (signal.aborted) return
+          setRemoteAudience({ ...value, agentUuid, at })
+          setConfirmation({
+            action,
+            agentUuid,
+            checkedAudience:
+              value.visibility === 'ALL'
+                ? t('all')
+                : value.visibility === 'PARTIAL' &&
+                    Number.isInteger(value.userCount) &&
+                    Number.isInteger(value.deptCount)
+                  ? t('audienceSelected', { users: value.userCount, departments: value.deptCount })
+                  : undefined,
+          })
+        }, fail)
+      }
+      const listSelection = (employee) => {
+        clearSelected()
+        setFeedback(null)
+        if (selectedId !== employee.agentUuid) setSelected(employee)
+      }
+      const statusLine = connection?.status
+        ? t('connection', { status: labelStatus(t, connection.status) })
+        : t('noStatus')
+      const detailId = React.useId()
+      const detail =
+        selected &&
+        h(
+          'div',
+          { className: 'ddc-stack ddc-inline-detail', id: detailId, 'aria-busy': busy },
+          h('h3', null, t('details', { employee: employeeName(selected) })),
+          h('p', null, t('employeeId'), ': ', h('code', null, selected.agentUuid)),
+          h(
+            'form',
+            { onSubmit: onVisibility },
+            h(
+              'fieldset',
+              { className: 'ddc-stack', disabled: busy },
+              h('legend', null, t('visibility')),
+              h('p', { role: 'status' }, t(audienceKey, { visibility: audience })),
+              draft?.at && h('p', null, refreshLabel(t, draft.at)),
+              h('p', null, t('visibilityHint')),
+              h(
+                'label',
+                null,
+                t('newVisibility'),
+                h(
+                  'select',
+                  { required: true, value: visibility, onChange: (event) => setVisibility(event.target.value) },
+                  [
+                    ['', 'selectVisibility'],
+                    ['ALL', 'all'],
+                    ['PARTIAL', 'partial'],
+                  ].map(([value, key]) => h('option', { key, value }, t(key))),
+                ),
+              ),
+              visibility === 'PARTIAL' &&
+                h(
+                  React.Fragment,
+                  null,
+                  h(
+                    'label',
+                    null,
+                    t('userIds'),
+                    h('textarea', {
+                      rows: 2,
+                      maxLength: 12900,
+                      value: users,
+                      onChange: (event) => setUsers(event.target.value),
+                    }),
+                  ),
+                  h(
+                    'label',
+                    null,
+                    t('deptIds'),
+                    h('textarea', {
+                      rows: 2,
+                      maxLength: 12900,
+                      value: departments,
+                      onChange: (event) => setDepartments(event.target.value),
+                    }),
+                  ),
+                ),
+              h('div', null, h('button', { type: 'submit', disabled: !visibility }, t('saveVisibility'))),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'ddc-row' },
+            button('publish', () => confirmAction('publish'), { disabled: busy || !draft }),
+            button('connect', () => confirmAction('connect')),
+            button('status', () => perform({ action: 'status', agentUuid: selected.agentUuid })),
+            button('stop', () => confirmAction('stop'), { className: 'ddc-danger' }),
+          ),
+          connection && h('p', { role: 'status' }, connection.restartRequired ? t('restartRequired') : statusLine),
+          connection?.at && h('p', null, refreshLabel(t, connection.at)),
+        )
+      return h(
+        'section',
+        { className: 'ddc-stack' },
+        h(
+          'div',
+          { className: 'ddc-row ddc-between' },
+          h('h2', null, t('employees')),
+          button(
+            'refreshList',
+            () => {
+              refreshList()
+              setFeedback(null)
+            },
+            { disabled: busy || pendingList },
+          ),
+        ),
+        h(
+          'details',
+          { open: createOpen, onToggle: (event) => setCreateOpen(event.currentTarget.open) },
+          h('summary', null, t('createTitle')),
+          h(
+            'form',
+            { onSubmit: onCreate },
+            h(
+              'fieldset',
+              { className: 'ddc-stack', disabled: busy },
+              h(
+                'label',
+                null,
+                t('name'),
+                h('input', {
+                  required: true,
+                  value: name,
+                  maxLength: 60,
+                  onChange: (event) => setName(event.target.value),
+                }),
+              ),
+              h(
+                'label',
+                null,
+                t('description'),
+                h('input', {
+                  required: true,
+                  value: description,
+                  maxLength: 600,
+                  onChange: (event) => setDescription(event.target.value),
+                }),
+              ),
+              h('div', null, h('button', { type: 'submit', className: 'ddc-primary' }, t('create'))),
+            ),
+          ),
+        ),
+        h('div', { role: 'status' }, busy && t('working')),
+        feedback && h('p', { role: feedback.error ? 'alert' : 'status' }, t(feedback.key, feedback.args)),
+        h('p', null, refreshLabel(t, listAt)),
+        pendingList && h('p', { role: 'status' }, t('loading')),
+        listIssue && h('p', { role: 'alert' }, t(listIssue)),
+        list &&
+          (list.employees.length === 0
+            ? h('p', null, t('empty'))
+            : h(
+                'ul',
+                { className: 'ddc-list ddc-stack' },
+                list.employees.map((employee) =>
+                  h(
+                    'li',
+                    { key: employee.agentUuid, className: 'ddc-card ddc-stack' },
+                    h(
+                      'div',
+                      { className: 'ddc-row' },
+                      h('h3', null, employeeName(employee)),
+                      employee.status && h('p', null, labelStatus(t, employee.status)),
+                      button(
+                        selectedId === employee.agentUuid ? 'closeDetails' : 'manage',
+                        () => listSelection(employee),
+                        {
+                          'aria-label': `${t(selectedId === employee.agentUuid ? 'closeDetails' : 'manage')}: ${employeeName(employee)}`,
+                          'aria-expanded': selectedId === employee.agentUuid,
+                          'aria-controls': selectedId === employee.agentUuid ? detailId : undefined,
+                        },
+                      ),
+                    ),
+                    employee.description && h('p', null, employee.description),
+                    selectedId === employee.agentUuid && detail,
+                  ),
+                ),
+              )),
+        (page > 1 || list?.hasMore) &&
+          h(
+            'div',
+            { className: 'ddc-row' },
+            button(
+              'previous',
+              () => {
+                clearSelected()
+                setFeedback(null)
+                changePage(page - 1)
+              },
+              { disabled: busy || pendingList || page <= 1 },
+            ),
+            h('span', null, t('page', { page })),
+            button(
+              'next',
+              () => {
+                clearSelected()
+                setFeedback(null)
+                changePage(page + 1)
+              },
+              { disabled: busy || pendingList || !list?.hasMore },
+            ),
+          ),
+        confirmation &&
+          h(ConfirmDialog, {
+            t,
+            title: t('confirm'),
+            text: confirmationText,
+            note:
+              confirmation.action === 'publish'
+                ? t(confirmation.checkedAudience ? 'audienceVerified' : 'confirmAudienceUnknown', {
+                    visibility: confirmation.checkedAudience,
+                  })
+                : undefined,
+            onCancel: () => setConfirmation(null),
+            onConfirm: () => perform(confirmation),
+          }),
+      )
+    }
+
     return {
       inject: ['locale', 'slots'],
       apply(ctx) {
+        ctx.effect(() => ctx.locale.register(consoleNs, consoleDictionaries), 'DingTalk console translations')
+        const consoleT = ctx.locale.bind(consoleNs)
+        ctx.slots.inject('main', () =>
+          ctx.slots.register({ name: 'main', key: 'dsh-dingtalk', locale: consoleNs }, ConsolePage),
+        )
+        ctx.slots.inject('sidebar.panellist', () =>
+          ctx.slots.register(
+            {
+              name: 'sidebar.panellist',
+              id: 'dsh-dingtalk',
+              order: 20,
+              label: () => consoleT('nav'),
+              locale: consoleNs,
+            },
+            ConsoleIcon,
+          ),
+        )
         ctx.effect(() => ctx.locale.register(ns, dictionaries), 'DingTalk settings translations')
         const t = ctx.locale.bind(ns)
         ctx.slots.inject('settings.section', () =>
