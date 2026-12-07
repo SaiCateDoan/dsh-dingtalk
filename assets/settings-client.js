@@ -521,9 +521,19 @@ window.__ModuleLoader__.load({
         publish: 'Publish',
         connect: 'Connect to DSH',
         stop: 'Stop DSH connection',
-        status: 'Check connection status',
         connection: 'Connection status: {status}',
-        noStatus: 'DWS did not report a connection status.',
+        noStatus: 'Connection status unavailable. Refresh details before taking action.',
+        refreshDetails: 'Refresh details',
+        checkingDetails: 'Refreshing details…',
+        unbound: 'Not connected to this DSH host',
+        publishFirst: 'Publish this employee before connecting it to DSH.',
+        resumeConnection: 'Resume DSH connection',
+        restartConnection: 'Restart DSH connection',
+        confirmRestart: 'Restart the DSH connection for {employee} in {profile}?',
+        restartingResult: 'Restart requested. Check the connection status below.',
+        registeredState: 'Registered but not active. If the DSH host needs a reload, reload it, then refresh details.',
+        transitionState: 'Connection is changing state',
+        degradedState: 'Connected but not ready',
         loading: 'Loading…',
         working: 'Working…',
         cancel: 'Cancel',
@@ -627,9 +637,19 @@ window.__ModuleLoader__.load({
         publish: '发布',
         connect: '连接到 DSH',
         stop: '停止 DSH 连接',
-        status: '查询连接状态',
         connection: '连接状态：{status}',
-        noStatus: 'DWS 未返回连接状态。',
+        noStatus: '暂无法确认连接状态，请刷新详情后再操作。',
+        refreshDetails: '刷新详情',
+        checkingDetails: '正在刷新详情…',
+        unbound: '未连接到此 DSH 主机',
+        publishFirst: '发布此数字员工后，才能接入 DSH。',
+        resumeConnection: '恢复 DSH 连接',
+        restartConnection: '重启 DSH 连接',
+        confirmRestart: '要重启「{profile}」中「{employee}」的 DSH 连接吗？',
+        restartingResult: '已提交重启请求，请查看下方连接状态。',
+        registeredState: '已登记但尚未激活。如需重载 DSH 宿主，重载后请刷新详情。',
+        transitionState: '连接正在切换状态',
+        degradedState: '连接尚未就绪',
         loading: '正在加载…',
         working: '正在处理…',
         cancel: '取消',
@@ -670,6 +690,7 @@ window.__ModuleLoader__.load({
       .dsh-dingtalk-console :is(p,dl) { color: var(--dsw-alias-label-secondary); }
       .dsh-dingtalk-console .ddc-stack { display: grid; gap: 10px; min-inline-size: 0; }
       .dsh-dingtalk-console .ddc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .dsh-dingtalk-console .ddc-login-form { align-items: flex-end; }
       .dsh-dingtalk-console .ddc-between { justify-content: space-between; }
       .dsh-dingtalk-console :is(input,select,textarea,button) { font: inherit; color: inherit; background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; min-block-size: 32px; box-sizing: border-box; padding: 5px 10px; max-inline-size: 100%; }
       .dsh-dingtalk-console button { cursor: pointer; }
@@ -1019,7 +1040,7 @@ window.__ModuleLoader__.load({
               h(
                 'form',
                 {
-                  className: 'ddc-row',
+                  className: 'ddc-row ddc-login-form',
                   onSubmit: (event) => {
                     event.preventDefault()
                     updateLogin('start')
@@ -1146,6 +1167,8 @@ window.__ModuleLoader__.load({
       const [confirmation, setConfirmation] = React.useState(null)
       const [feedback, setFeedback] = React.useState(null)
       const [connection, setConnection] = React.useState(null)
+      const [detailRevision, setDetailRevision] = React.useState(0)
+      const [detailPending, setDetailPending] = React.useState(false)
       const [lastVisibility, setLastVisibility] = React.useState(null)
       const [remoteAudience, setRemoteAudience] = React.useState(null)
       const [createOpen, setCreateOpen] = React.useState(false)
@@ -1186,31 +1209,30 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!selectedId) return
         const controller = new AbortController()
-        consoleRead('dws/employee', controller.signal, { action: 'audience', profile, agentUuid: selectedId }).then(
-          ({ value, at }) => {
-            if (!controller.signal.aborted) setRemoteAudience({ ...value, agentUuid: selectedId, at })
-          },
-          () => {
-            if (!controller.signal.aborted) setRemoteAudience({ agentUuid: selectedId })
-          },
-        )
+        const agentUuid = selectedId
+        const request = (action) =>
+          consoleRead('dws/employee', controller.signal, { action, profile, agentUuid }, action === 'status')
+        setDetailPending(true)
+        Promise.allSettled([request('audience'), request('status')]).then(([audience, status]) => {
+          if (controller.signal.aborted) return
+          setRemoteAudience(
+            audience.status === 'fulfilled'
+              ? { ...audience.value.value, agentUuid, at: audience.value.at }
+              : { agentUuid },
+          )
+          setConnection(status.status === 'fulfilled' ? { ...status.value.value, at: status.value.at } : { agentUuid })
+          setDetailPending(false)
+        })
         return () => controller.abort()
-      }, [profile, selectedId, revision, refreshKey])
+      }, [profile, selectedId, revision, refreshKey, detailRevision])
 
-      React.useEffect(() => {
-        if (!selectedId) return
-        const payload = { action: 'status', profile, agentUuid: selectedId }
-        // Revalidate connection status only if the user has already requested it.
-        if (!cached('dws/employee', payload)) return
-        const controller = new AbortController()
-        consoleRead('dws/employee', controller.signal, payload).then(
-          ({ value, at }) => {
-            if (!controller.signal.aborted) setConnection({ ...value, at })
-          },
-          () => {},
+      const refreshDetails = () => {
+        invalidateConsole(
+          (path, body) => path === 'dws/employee' && body?.profile === profile && body.agentUuid === selectedId,
         )
-        return () => controller.abort()
-      }, [profile, selectedId, refreshKey])
+        setDetailPending(true)
+        setDetailRevision((value) => value + 1)
+      }
 
       const changePage = (next) => {
         const entry = cached('dws/employee', { action: 'list', profile, page: next, pageSize: 20 })
@@ -1268,19 +1290,11 @@ window.__ModuleLoader__.load({
       const perform = (details) => {
         setConfirmation(null)
         setFeedback(null)
-        if (details.action === 'status') setConnection(null)
         void run(
           async (signal) => {
             const action = details.action
             const { checkedAudience: _checkedAudience, ...command } = details
-            const statusPayload = { action: 'status', profile, agentUuid: details.agentUuid }
-            const result =
-              action === 'status'
-                ? await consoleRead('dws/employee', signal, statusPayload, true).then(({ value, at }) => ({
-                    ...value,
-                    at,
-                  }))
-                : await consoleRequest('dws/employee', signal, { ...command, profile, confirm: true })
+            const result = await consoleRequest('dws/employee', signal, { ...command, profile, confirm: true })
             if (signal.aborted) return
             if (action === 'create') {
               setName('')
@@ -1293,12 +1307,17 @@ window.__ModuleLoader__.load({
               setUsers('')
               setDepartments('')
               setFeedback({ key: 'created', args: { employee: details.name } })
-            } else if (action === 'status' || action === 'connect' || action === 'stop') {
+            } else if (action === 'connect' || action === 'stop' || action === 'restart') {
               setConnection(result)
-              if (action !== 'status')
-                setFeedback({
-                  key: result.restartRequired ? 'restartRequired' : action === 'connect' ? 'connected' : 'stopped',
-                })
+              setFeedback({
+                key: result.restartRequired
+                  ? 'restartRequired'
+                  : action === 'connect'
+                    ? 'connected'
+                    : action === 'restart'
+                      ? 'restartingResult'
+                      : 'stopped',
+              })
             } else {
               if (action === 'visibility')
                 setLastVisibility({
@@ -1309,29 +1328,12 @@ window.__ModuleLoader__.load({
                 })
               setFeedback({ key: action === 'publish' ? 'published' : 'visibilitySaved' })
             }
-            if (action !== 'status') refreshList(details.agentUuid)
-            if (action === 'connect' || action === 'stop') {
-              try {
-                const { value, at } = await consoleRead(
-                  'dws/employee',
-                  signal,
-                  {
-                    action: 'status',
-                    profile,
-                    agentUuid: details.agentUuid,
-                  },
-                  true,
-                )
-                if (!signal.aborted) setConnection({ ...value, at })
-              } catch {
-                // Keep the receipt and its restart hint when connection state cannot be verified.
-              }
-            }
+            refreshList(details.agentUuid)
           },
           (error) => {
             if (error === 'outcome_unknown') {
               refreshList(details.agentUuid)
-              if (details.action === 'connect' || details.action === 'stop') setConnection(null)
+              if (['connect', 'stop', 'restart'].includes(details.action)) setConnection(null)
             }
             if (details.action === 'visibility') {
               setLastVisibility(null)
@@ -1371,6 +1373,7 @@ window.__ModuleLoader__.load({
             publish: 'confirmPublish',
             connect: 'confirmConnect',
             stop: 'confirmStop',
+            restart: 'confirmRestart',
           }[confirmation.action],
           {
             employee: confirmation.name ?? (selected ? employeeName(selected) : ''),
@@ -1411,16 +1414,55 @@ window.__ModuleLoader__.load({
         setFeedback(null)
         if (selectedId !== employee.agentUuid) setSelected(employee)
       }
-      const statusLine = connection?.status
-        ? t('connection', { status: labelStatus(t, connection.status) })
-        : t('noStatus')
+      const state = connection?.agentUuid === selectedId ? connection?.status : undefined
+      const transitioning = ['starting', 'stopping'].includes(state)
+      const registered = connection?.restartRequired === true || state === 'registered'
+      const degraded =
+        ['degraded', 'failed', 'blocked'].includes(state) ||
+        (state === 'running' && (connection.transportReady === false || connection.executorReady === false))
+      const statusLine = t(
+        detailPending
+          ? 'checkingDetails'
+          : state === 'unbound'
+            ? 'unbound'
+            : registered
+              ? 'registeredState'
+              : transitioning
+                ? 'transitionState'
+                : degraded
+                  ? 'degradedState'
+                  : !state || state === 'unknown'
+                    ? 'noStatus'
+                    : 'connection',
+        { status: labelStatus(t, state) },
+      )
+      const published = ['online', 'published'].includes(
+        list?.employees.find((employee) => employee.agentUuid === selectedId)?.status?.toLowerCase(),
+      )
+      const connectionAction =
+        registered || transitioning
+          ? null
+          : state === 'unbound' && published
+            ? ['connect', 'connect']
+            : state === 'stopped' && connection.bindingState === 'bound'
+              ? ['restart', 'resumeConnection']
+              : state === 'running' && connection.bindingState === 'bound'
+                ? ['stop', 'stop']
+                : ['degraded', 'failed'].includes(state) && connection.bindingState === 'bound'
+                  ? ['restart', 'restartConnection']
+                  : null
       const detailId = React.useId()
       const detail =
         selected &&
         h(
           'div',
-          { className: 'ddc-stack ddc-inline-detail', id: detailId, 'aria-busy': busy },
-          h('h3', null, t('details', { employee: employeeName(selected) })),
+          { className: 'ddc-stack ddc-inline-detail', id: detailId, 'aria-busy': busy || detailPending },
+          h(
+            'div',
+            { className: 'ddc-row ddc-between' },
+            h('h3', null, t('details', { employee: employeeName(selected) })),
+            button('refreshDetails', refreshDetails, { disabled: busy || detailPending }),
+          ),
           h('p', null, t('employeeId'), ': ', h('code', null, selected.agentUuid)),
           h(
             'form',
@@ -1480,11 +1522,14 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'ddc-row' },
             button('publish', () => confirmAction('publish'), { disabled: busy || !draft }),
-            button('connect', () => confirmAction('connect')),
-            button('status', () => perform({ action: 'status', agentUuid: selected.agentUuid })),
-            button('stop', () => confirmAction('stop'), { className: 'ddc-danger' }),
+            connectionAction &&
+              button(connectionAction[1], () => confirmAction(connectionAction[0]), {
+                disabled: busy || detailPending,
+                ...(connectionAction[0] === 'stop' ? { className: 'ddc-danger' } : {}),
+              }),
           ),
-          connection && h('p', { role: 'status' }, connection.restartRequired ? t('restartRequired') : statusLine),
+          h('p', { role: 'status' }, statusLine),
+          !detailPending && state === 'unbound' && !published && h('p', null, t('publishFirst')),
           connection?.at && h('p', null, refreshLabel(t, connection.at)),
         )
       return h(

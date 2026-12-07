@@ -178,7 +178,7 @@ test('rejects off-contract routes, bodies, flags, and implicit confirmation befo
       body: '{',
     }),
     employee('delete', { agentUuid, confirm: true }),
-    employee('restart', { agentUuid, confirm: true }),
+    employee('restart', { agentUuid, channel: 'custom', confirm: true }),
     employee('list', { profile: 'corp:owner,corp:other' }),
     employee('list', { profile: 'corp:owner\n' }),
     employee('list', { profile: 'corp' }),
@@ -310,7 +310,20 @@ test('status and stop only address matching DSH bindings, and stop verifies supe
     await check(await fetch(employee('stop', { agentUuid, confirm: true })), 409, { error: 'not_bound' })
     assert.equal(calls.at(-1)[2], 'list')
   }
+  items = []
+  await check(await fetch(employee('status', { agentUuid })), 200, { agentUuid, status: 'unbound' })
+  assert.equal(calls.at(-1)[2], 'list')
+  items = [{ ...binding, channel: 'codex' }]
+  await check(await fetch(employee('status', { agentUuid })), 409, { error: 'not_bound' })
   items = [binding]
+  await check(await fetch(employee('restart', { agentUuid })), 400, { error: 'confirmation_required' })
+  await check(await fetch(employee('restart', { agentUuid, confirm: true })), 200, { agentUuid, status: 'running' })
+  assert.deepEqual(
+    calls.slice(-3).map((args) => args[2]),
+    ['detail', 'restart', 'restart'],
+  )
+  assert.equal(calls.at(-2).at(-1), '--dry-run')
+  assert.ok(!calls.at(-1).includes('--yes'))
   supervisorUserId = 'other'
   await check(await fetch(employee('stop', { agentUuid, confirm: true })), 409, { error: 'not_bound' })
   assert.equal(calls.at(-1)[2], 'detail')

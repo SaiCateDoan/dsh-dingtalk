@@ -19,7 +19,7 @@ const sensitiveText =
 
 type RecordValue = Record<string, unknown>
 type Runner = (args: readonly string[], signal: AbortSignal) => Promise<unknown>
-type Action = 'list' | 'audience' | 'create' | 'visibility' | 'publish' | 'connect' | 'status' | 'stop'
+type Action = 'list' | 'audience' | 'create' | 'visibility' | 'publish' | 'connect' | 'status' | 'stop' | 'restart'
 const isMutation = (action: Action) => action !== 'list' && action !== 'audience' && action !== 'status'
 type Plan = { action: Action; profile: string; agentUuid?: string; args: string[]; pageSize?: number }
 type Account = { profile: string; corpName?: string; userName?: string; current?: boolean }
@@ -164,7 +164,8 @@ function plan(input: unknown): Plan {
     case 'publish':
     case 'connect':
     case 'status':
-    case 'stop': {
+    case 'stop':
+    case 'restart': {
       const mutation = isMutation(action)
       exactKeys(row, [...common, 'agentUuid', ...(mutation ? ['confirm'] : [])])
       if (!id(row.agentUuid)) throw invalid()
@@ -355,13 +356,14 @@ function employeeList(raw: RecordValue, pageSize: number) {
   return { employees, hasMore: typeof page?.hasMore === 'boolean' ? page.hasMore : items.length === pageSize }
 }
 
-async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal): Promise<void> {
-  // DWS status/stop select by UUID in the local binding store, not by the supervisor profile.
+async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal): Promise<boolean> {
+  // DWS status/stop/restart select by UUID in the local binding store, not by the supervisor profile.
   // Before allowing them, require exactly one matching local DSH binding in the selected organization.
   const row = resultRecord(await run(['dingtalk-tag', 'connect', 'list', `--profile=${plan.profile}`], signal))
   const items = record(row.data)?.items
   if (row.ok !== true || !Array.isArray(items)) throw failed()
   const matching = items.map(record).filter((item) => item?.agentUuid === plan.agentUuid)
+  if (matching.length === 0 && plan.action === 'status') return false
   const binding = matching[0]
   const bindingProfile = binding?.dwsProfile
   if (
@@ -371,7 +373,7 @@ async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal)
     bindingProfile.split(':')[0] !== plan.profile.split(':')[0]
   )
     throw new Refusal('not_bound', 409)
-  if (plan.action === 'stop') {
+  if (plan.action === 'stop' || plan.action === 'restart') {
     // Local bindings identify the employee account, not the supervisor. For stop, verify
     // ownership against the published employee in the explicitly selected supervisor account.
     const detail = resultRecord(
@@ -397,13 +399,16 @@ async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal)
     )
       throw new Refusal('not_bound', 409)
   }
+  return true
 }
 
 async function employee(run: Runner, plan: Plan, signal: AbortSignal) {
   await requireAccount(run, plan.profile, signal)
 
   const { action, agentUuid } = plan
-  if (action === 'status' || action === 'stop') await requireLocalBinding(run, plan, signal)
+  if (action === 'status' || action === 'stop' || action === 'restart') {
+    if (!(await requireLocalBinding(run, plan, signal))) return { agentUuid, status: 'unbound' }
+  }
   const args = [...plan.args, `--profile=${plan.profile}`]
   if (isMutation(action)) {
     // These CLI-local dry runs have no side effects. Require DWS's preview marker before executing.
@@ -438,11 +443,15 @@ function projectEmployeeResult(raw: RecordValue, { action, agentUuid, pageSize }
     const count = (value: unknown) => (Array.isArray(value) && value.every(id) ? value.length : undefined)
     return { agentUuid, visibility, userCount: count(data.staffIds), deptCount: count(data.deptIds) }
   }
-  if (action === 'connect' || action === 'status' || action === 'stop') {
+  if (action === 'connect' || action === 'status' || action === 'stop' || action === 'restart') {
     if (raw.ok !== true || !data || data.agentUuid !== agentUuid || data.channel !== 'dsh') throw failed()
     return {
       agentUuid,
       status: data.restartRequired === true ? 'registered' : allowedStatus(data.runtimeState ?? data.status),
+      bindingState: data.bindingState === 'bound' || data.bindingState === 'unbound' ? data.bindingState : undefined,
+      desiredState: data.desiredState === 'running' || data.desiredState === 'stopped' ? data.desiredState : undefined,
+      transportReady: typeof data.transportReady === 'boolean' ? data.transportReady : undefined,
+      executorReady: typeof data.executorReady === 'boolean' ? data.executorReady : undefined,
       restartRequired: typeof data.restartRequired === 'boolean' ? data.restartRequired : undefined,
     }
   }
