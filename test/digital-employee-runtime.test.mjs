@@ -512,7 +512,11 @@ function createHost(interact) {
         throw new Error('restart test deliberately has no live agent')
       },
       create: async (options) => {
-        const scope = strictAgentContext()
+        const tools = new Map()
+        const scope = strictAgentContext((tool) => {
+          tools.set(tool.name, tool)
+          return () => tools.delete(tool.name)
+        })
         lifecycle.effect(() => scope.dispose)
         const agentCtx = scope.ctx
         const scoped = new Map()
@@ -528,6 +532,7 @@ function createHost(interact) {
           id: options.sessionId,
           status: 'idle',
           ctx: agentCtx,
+          fixtureTools: tools,
           followup(message) {
             followups.push({ sessionId: options.sessionId, message })
             queueMicrotask(async () => {
@@ -1197,11 +1202,18 @@ test(
       employee,
       { ...employee, agentUuid: 'employee-runtime-2', dwsProfile: 'corp-runtime:user-runtime-2' },
     ]
-    const first = createHost()
+    const first = createHost(async (agent) => {
+      assert.ok(agent.fixtureTools.has('send_dingtalk_chart'))
+      assert.ok(agent.fixtureTools.has('send_dingtalk_card'))
+      await agent.fixtureTools
+        .get('send_dingtalk_message')
+        .execute({ text: '已处理' }, { agent, signal: new AbortController().signal })
+    })
     hosts.push(first)
+    // Stale settings cannot prevent registration or restore automatic final replies.
     const config = {
       ...pluginConfig(path.join(root, 'workspace'), employees),
-      digitalEmployeeFeatures: { outputMode: 'text' },
+      digitalEmployeeFeatures: { outputMode: 'text', a2uiCharts: false },
     }
     await apply(first.ctx, config)
     await waitFor(async () => {
@@ -1216,7 +1228,7 @@ test(
       }
     })
     assert.equal(new Set(first.followups.map((item) => item.sessionId)).size, 2)
-    assert.ok(first.followups.every((item) => item.message.content[0].text === '只应通过 stdin 回复的正文'))
+    assert.ok(first.followups.every((item) => item.message.content[0].text.endsWith('只应通过 stdin 回复的正文')))
 
     await first.dispose()
     await new Promise((resolve) => setTimeout(resolve, 50))

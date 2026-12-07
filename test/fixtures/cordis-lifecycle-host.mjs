@@ -19,10 +19,22 @@ root.provide('agents', {
   create: async ({ sessionId, setup }) => {
     let active = true
     let disposing
+    const tools = new Map()
     const agent = {
       id: sessionId,
-      ctx: { on: () => () => {} },
-      followup() {
+      ctx: {
+        on: () => () => {},
+        tools: {
+          register: (tool) => {
+            tools.set(tool.name, tool)
+            return () => tools.delete(tool.name)
+          },
+        },
+      },
+      async followup() {
+        await tools
+          .get('send_dingtalk_message')
+          .execute({ text: 'fixture response' }, { agent, signal: new AbortController().signal })
         root.emit(
           'session/event',
           { id: sessionId },

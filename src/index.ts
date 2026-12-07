@@ -18,7 +18,7 @@ import {
 } from './accounts.js'
 import { Config } from './config.js'
 import { registerDingTalkSettings } from './settings.js'
-import { DigitalEmployeeOutput } from './digital-employee-output.js'
+import { DIGITAL_EMPLOYEE_OUTPUT_TOOLS, DigitalEmployeeOutput } from './digital-employee-output.js'
 import type { DigitalEmployeeBusinessEvent } from './digital-employee-business-events.js'
 import type { InboundMessage } from './stream.js'
 import { Outbound } from './outbound.js'
@@ -207,7 +207,6 @@ async function startDigitalEmployee(
   const workspaceOverrides = new JsonStore<string>(path.join(stateDir, 'workspaces.json'), log)
   const queue = new Queue(log)
   const features = config.digitalEmployeeFeatures
-  const toolOnly = features?.outputMode !== 'text'
   const businessByMessageId = new Map<string, DigitalEmployeeBusinessEvent>()
   const eventsByMessageId = new Map<string, DigitalEmployeeInbound['event']>()
   const commandReplyEvents = new Map<string, DigitalEmployeeInbound['event']>()
@@ -262,12 +261,10 @@ async function startDigitalEmployee(
     renderer.accept(input)
     return queue.run(input.scopeKey, async () => {
       try {
-        const message = toolOnly
-          ? {
-              ...input.message,
-              text: `在钉钉中可见的回复必须调用 send_dingtalk_message；可在执行中多次发送，最终正文不会转发。\n\n${input.message.text}`,
-            }
-          : input.message
+        const message = {
+          ...input.message,
+          text: `用 send_dingtalk_message、send_dingtalk_chart 或 send_dingtalk_card 在钉钉回复。最终正文不会转发。\n\n${input.message.text}`,
+        }
         const sessionId = await bridge.process(message, input.scopeKey)
         await replySink.audit({
           eventId: input.event.eventId,
@@ -322,9 +319,8 @@ async function startDigitalEmployee(
     sink: replySink,
     dwsProfile: employee.dwsProfile,
     operator: employee.operatorOpenDingTalkId,
-    charts: features?.a2uiCharts === true,
   })
-  renderer = new DigitalEmployeeTextRenderer(replySink, log, toolOnly)
+  renderer = new DigitalEmployeeTextRenderer(replySink, log, true)
   approvals = new DigitalEmployeeApprovalManager(
     replySink,
     employee.operatorOpenDingTalkId,
@@ -395,9 +391,7 @@ async function startDigitalEmployee(
       if (business) {
         if (!agent.ctx.tools.guard) throw new Error('business_event_tool_guard_unavailable')
         const unguard = agent.ctx.tools.guard(({ name }) =>
-          name === 'send_dingtalk_message' || name === 'send_dingtalk_chart'
-            ? undefined
-            : '业务事件只能使用钉钉通知工具；不允许执行其他操作。',
+          DIGITAL_EMPLOYEE_OUTPUT_TOOLS.has(name) ? undefined : '业务事件只能使用钉钉通知工具；不允许执行其他操作。',
         )
         try {
           const unbind = output.bind(agent, { businessEventId: `business:${business.topic}:${business.deliveryId}` })
@@ -424,7 +418,7 @@ async function startDigitalEmployee(
         })
       }
       void workspace.attach(agent.id, sessionCwd)
-      if (event && (toolOnly || features?.a2uiCharts)) return output.bind(agent, { event }, toolOnly)
+      if (event) return output.bind(agent, { event })
     },
     compose: async () => {
       const presets = (ctx as any).get?.('agentPresets') as HostAgentPresets | undefined

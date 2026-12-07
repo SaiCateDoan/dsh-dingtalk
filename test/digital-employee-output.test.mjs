@@ -30,7 +30,7 @@ function fixture() {
     },
     async assertBindingRunning() {},
   }
-  const output = new DigitalEmployeeOutput({ sink, dwsProfile: 'corp:employee', operator: 'owner', charts: false })
+  const output = new DigitalEmployeeOutput({ sink, dwsProfile: 'corp:employee', operator: 'owner' })
   return { output, agent, tools, calls, sink }
 }
 
@@ -53,6 +53,21 @@ test('message tool sends multiple replies only on the active trusted route', asy
   output.bind(agent, { businessEventId: 'business:event' })
   await tool.execute({ text: 'notification' }, exec)
   assert.deepEqual(calls.at(-1), ['private', 'notification', 'business_notification', 'business:business:event:1'])
+  await output.close()
+})
+
+test('card tools are always offered and invalid cards do not block subsequent text', async () => {
+  const { output, agent, tools, calls } = fixture()
+  const event = { eventId: 'event', conversationId: 'original' }
+  output.bind(agent, { event })
+  const exec = { agent, signal: new AbortController().signal }
+  const help = await tools.get('dingtalk_card_help').execute({ topic: 'custom' }, exec)
+  assert.match(help.guide, /createSurface/)
+  assert.ok(tools.has('send_dingtalk_chart'))
+  await assert.rejects(tools.get('send_dingtalk_card').execute({ summary: '测试', messages: [] }, exec))
+  assert.equal(calls.length, 0)
+  await tools.get('send_dingtalk_message').execute({ text: 'fallback' }, exec)
+  assert.equal(calls[0][0], 'reply')
   await output.close()
 })
 

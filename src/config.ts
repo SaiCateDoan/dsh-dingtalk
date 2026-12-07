@@ -25,9 +25,7 @@ export interface Config {
   /** 数字员工默认优先 A2UI；text 是显式回滚开关。 */
   interactionMode?: 'auto' | 'text'
   digitalEmployeeFeatures?: {
-    outputMode: 'tools' | 'text'
     businessEvents: { todo: boolean; calendar: boolean; approval: boolean }
-    a2uiCharts: boolean
   }
   clientId: string
   clientSecret: string
@@ -94,20 +92,15 @@ export const Config: Schema<Config> = Schema.object({
   interactionMode: Schema.union(['auto', 'text'])
     .default('auto')
     .description('数字员工审批/提问：auto 优先 A2UI，能力缺失时降级文字；text 强制文字'),
+  // Unknown keys from legacy profiles may pass through Schemastery, but are not feature switches.
   digitalEmployeeFeatures: Schema.object({
-    outputMode: Schema.union(['tools', 'text'])
-      .default('tools')
-      .description('数字员工回复：工具发送（不发送最终正文）或旧版文本'),
     businessEvents: Schema.object({
       todo: Schema.boolean().default(false).description('待办事件'),
       calendar: Schema.boolean().default(false).description('日历事件'),
       approval: Schema.boolean().default(false).description('审批事件'),
     }).default({ todo: false, calendar: false, approval: false }),
-    a2uiCharts: Schema.boolean().default(false).description('允许模型用专用工具发送 A2UI 图表'),
   }).default({
-    outputMode: 'tools',
     businessEvents: { todo: false, calendar: false, approval: false },
-    a2uiCharts: false,
   }),
   accounts: Schema.array(AccountConfigSchema)
     .default([])

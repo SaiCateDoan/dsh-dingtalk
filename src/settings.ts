@@ -25,11 +25,9 @@ const reply = oneOf('aicard', 'markdown', 'text')
 
 // Deliberately not inferred from Config: a new schema field never becomes browser-visible by accident.
 const fields: Record<string, Field> = {
-  'digitalEmployeeFeatures.outputMode': oneOf('tools', 'text'),
   'digitalEmployeeFeatures.businessEvents.todo': bool,
   'digitalEmployeeFeatures.businessEvents.calendar': bool,
   'digitalEmployeeFeatures.businessEvents.approval': bool,
-  'digitalEmployeeFeatures.a2uiCharts': bool,
   interactionMode: oneOf('auto', 'text'),
   workspace: text,
   markdownTitle: text,

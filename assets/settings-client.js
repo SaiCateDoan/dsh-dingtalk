@@ -6,11 +6,9 @@ window.__ModuleLoader__.load({
     const ns = 'dsh-dingtalk-settings'
     const fields = {
       employee: [
-        ['digitalEmployeeFeatures.outputMode', 'outputMode', ['tools', 'text']],
         ['digitalEmployeeFeatures.businessEvents.todo', 'todo', 'boolean'],
         ['digitalEmployeeFeatures.businessEvents.calendar', 'calendar', 'boolean'],
         ['digitalEmployeeFeatures.businessEvents.approval', 'approval', 'boolean'],
-        ['digitalEmployeeFeatures.a2uiCharts', 'charts', 'boolean'],
         ['interactionMode', 'interactionMode', ['auto', 'text']],
       ],
       connector: [
@@ -74,11 +72,9 @@ window.__ModuleLoader__.load({
         unsupported: 'A setting uses a configuration expression. Change it in the profile configuration instead.',
         invalid: 'Check the setting values. Allowlists support up to 500 lines of 256 characters each.',
         listHint: 'One ID per line',
-        outputMode: 'Reply output',
         todo: 'To-do events',
         calendar: 'Calendar events',
         approval: 'Approval events',
-        charts: 'A2UI charts',
         interactionMode: 'Approval and question interactions',
         directReply: 'Direct reply format',
         groupReply: 'Group reply format',
@@ -104,7 +100,6 @@ window.__ModuleLoader__.load({
         groupAccess: 'Where groups are allowed',
         groupAllowlist: 'Allowed group IDs',
         sessionScope: 'Group conversation scope',
-        'outputMode.tools': 'Reply tools',
         'interactionMode.auto': 'Prefer A2UI',
         'imageMode.auto': 'Use model capability',
         'senderAccess.owner': 'Administrator only',
@@ -144,11 +139,9 @@ window.__ModuleLoader__.load({
         unsupported: '此设置使用配置表达式。请在配置文件中修改。',
         invalid: '请检查设置值。白名单最多支持 500 行，每行不超过 256 个字符。',
         listHint: '每行填写一个 ID',
-        outputMode: '回复输出方式',
         todo: '待办事件',
         calendar: '日程事件',
         approval: '审批事件',
-        charts: 'A2UI 图表',
         interactionMode: '审批与提问交互',
         directReply: '私聊回复格式',
         groupReply: '群聊回复格式',
@@ -174,7 +167,6 @@ window.__ModuleLoader__.load({
         groupAccess: '允许使用的群聊',
         groupAllowlist: '群聊白名单 ID',
         sessionScope: '群聊会话隔离',
-        'outputMode.tools': '回复工具',
         'interactionMode.auto': '优先使用 A2UI',
         'imageMode.auto': '根据模型能力判断',
         'senderAccess.owner': '仅管理员',
@@ -302,7 +294,6 @@ window.__ModuleLoader__.load({
       }
 
       const optionLabels = {
-        outputMode: { tools: 'outputMode.tools' },
         interactionMode: { auto: 'interactionMode.auto' },
         imageMode: { auto: 'imageMode.auto' },
         senderAccess: { owner: 'senderAccess.owner', allowlist: 'senderAccess.allowlist', all: 'senderAccess.all' },

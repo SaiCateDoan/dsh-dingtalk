@@ -66,9 +66,15 @@ test('settings snapshots expose preferences but omit credentials, account bindin
   const snapshot = await response.json()
   assert.doesNotMatch(JSON.stringify(snapshot), /opaque/)
   assert.equal(snapshot.legacyAccount, false)
-  assert.equal(snapshot.values['digitalEmployeeFeatures.outputMode'], 'tools')
-  for (const key of ['businessEvents.todo', 'businessEvents.calendar', 'businessEvents.approval', 'a2uiCharts'])
-    assert.equal(snapshot.values[`digitalEmployeeFeatures.${key}`], false)
+  assert.doesNotMatch(JSON.stringify(Config.toJSON()), /"(?:outputMode|a2uiCharts)"/)
+  assert.deepEqual(Config({}).digitalEmployeeFeatures, {
+    businessEvents: { todo: false, calendar: false, approval: false },
+  })
+  assert.equal(snapshot.values.interactionMode, 'auto')
+  for (const key of ['todo', 'calendar', 'approval'])
+    assert.equal(snapshot.values[`digitalEmployeeFeatures.businessEvents.${key}`], false)
+  assert.equal(Object.hasOwn(snapshot.values, 'digitalEmployeeFeatures.outputMode'), false)
+  assert.equal(Object.hasOwn(snapshot.values, 'digitalEmployeeFeatures.a2uiCharts'), false)
   assert.deepEqual(snapshot.accounts[0], {
     id: 'bot-a',
     values: {
@@ -85,18 +91,24 @@ test('settings snapshots expose preferences but omit credentials, account bindin
 test('allowlisted edits preserve unrelated raw config and reject stale drafts inside Host edit', async () => {
   const f = fixture({
     accounts: [{ id: 'bot-a', clientSecret: 'opaque-account-password' }],
-    digitalEmployeeFeatures: { businessEvents: { calendar: true } },
+    digitalEmployeeFeatures: { outputMode: 'text', a2uiCharts: false, businessEvents: { calendar: true } },
     replyMode: { group: 'markdown' },
     attachImages: false,
     unknownExpression: { __jsExpr: '1 + 2' },
   })
   const snapshot = await f.read()
   assert.equal(snapshot.values.imageMode, 'never')
+  assert.deepEqual(
+    snapshot,
+    await fixture({
+      ...f.raw(),
+      digitalEmployeeFeatures: { businessEvents: { calendar: true } },
+    }).read(),
+  )
   const data = patch(
     snapshot,
     {
       'digitalEmployeeFeatures.businessEvents.todo': true,
-      'digitalEmployeeFeatures.a2uiCharts': true,
       'replyMode.direct': 'text',
       imageMode: 'auto',
     },
@@ -112,7 +124,7 @@ test('allowlisted edits preserve unrelated raw config and reject stale drafts in
     accounts: [
       { id: 'bot-a', clientSecret: 'opaque-account-password', groupAccess: 'allowlist', groupAllowlist: ['group-one'] },
     ],
-    digitalEmployeeFeatures: { businessEvents: { calendar: true, todo: true }, a2uiCharts: true },
+    digitalEmployeeFeatures: { outputMode: 'text', a2uiCharts: false, businessEvents: { calendar: true, todo: true } },
     replyMode: { group: 'markdown', direct: 'text' },
     imageMode: 'auto',
     unknownExpression: { __jsExpr: '1 + 2' },
@@ -145,7 +157,8 @@ test('forbidden keys, invalid values and oversized requests are rejected before 
   for (const data of [
     patch(current, { clientSecret: 'ignored' }),
     patch(current, { digitalEmployees: [] }),
-    patch(current, { 'digitalEmployeeFeatures.a2uiCharts': 'true' }),
+    patch(current, { 'digitalEmployeeFeatures.outputMode': 'text' }),
+    patch(current, { 'digitalEmployeeFeatures.a2uiCharts': false }),
     patch(current, { 'streaming.throttleMs': -5 }),
     patch(current, {}, { 'bot-a': { clientSecretRef: 'ignored' } }),
     patch(current, {}, { 'does-not-exist': { enabled: true } }),
@@ -220,6 +233,7 @@ test('packaged web factory registers a localized Settings section without Client
   assert.equal(web.platform, 'web')
   assert.ok(web.inject.includes('@deepseek-ai/dsh-client-ui-settings-general'))
   const source = await readFile(new URL(`../${pkg.exports['./client']}`, import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /\b(?:outputMode|a2uiCharts)\b/)
   let module
   runInNewContext(source, {
     window: {

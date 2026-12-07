@@ -221,13 +221,31 @@ async function runDws(
   }
 }
 
-/** Send once to a trusted destination and finish that exact instance. Never retry uncertain writes. */
+export interface BuiltDigitalEmployeeCard {
+  initial: string
+  finish: string
+  annotations: string
+  summary?: string
+}
+
+export function buildDigitalEmployeeChart(input: unknown): BuiltDigitalEmployeeCard {
+  return buildCard(validateDigitalEmployeeChart(input))
+}
+
 export async function sendDigitalEmployeeChart(
   input: unknown,
   route: DigitalEmployeeChartRoute,
   options: DigitalEmployeeChartSendOptions,
 ): Promise<void> {
-  const chart = validateDigitalEmployeeChart(input)
+  await sendBuiltDigitalEmployeeCard(buildDigitalEmployeeChart(input), route, options)
+}
+
+/** Only call with a card produced by a trusted builder, never model-supplied transport fields. */
+export async function sendBuiltDigitalEmployeeCard(
+  card: BuiltDigitalEmployeeCard,
+  route: DigitalEmployeeChartRoute,
+  options: DigitalEmployeeChartSendOptions,
+): Promise<void> {
   const target = routeArgs(route)
   const profile = options?.dwsProfile
   if (
@@ -236,11 +254,18 @@ export async function sendDigitalEmployeeChart(
     !/^[^\s:,\x00-\x1f\x7f]+:[^\s:,\x00-\x1f\x7f]+$/u.test(profile)
   )
     throw new Error('invalid_chart_dws_profile')
-  const card = buildCard(chart)
   const common = ['--content', '-', '--profile', profile, '--format', 'json']
   const created = await runDws(
     'create',
-    ['chat', 'message', 'send-a2ui-card', ...target, '--support-forward=false', '--summary', SUMMARY, ...common],
+    [
+      'chat',
+      'message',
+      'send-a2ui-card',
+      ...target,
+      '--support-forward=false',
+      `--summary=${card.summary ?? SUMMARY}`,
+      ...common,
+    ],
     card.initial,
     options,
   )
