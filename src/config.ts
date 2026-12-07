@@ -2,6 +2,9 @@
 import Schema from '@deepseek-ai/schemastery'
 import type { DigitalEmployeeConfig, GroupAccess, ImageMode, SenderAccess } from './setup-state.js'
 
+export const DEFAULT_SEND_ATTEMPT_LIMIT = 12
+export const MAX_SEND_ATTEMPT_LIMIT = 100
+
 export type ReplyMode = 'aicard' | 'markdown' | 'text'
 
 export interface AccountConfig {
@@ -25,6 +28,7 @@ export interface Config {
   /** 数字员工默认优先 A2UI；text 是显式回滚开关。 */
   interactionMode?: 'auto' | 'text'
   digitalEmployeeFeatures?: {
+    maxSendAttemptsPerTask?: number
     businessEvents: { todo: boolean; calendar: boolean; approval: boolean }
   }
   clientId: string
@@ -94,12 +98,19 @@ export const Config: Schema<Config> = Schema.object({
     .description('数字员工审批/提问：auto 优先 A2UI，能力缺失时降级文字；text 强制文字'),
   // Unknown keys from legacy profiles may pass through Schemastery, but are not feature switches.
   digitalEmployeeFeatures: Schema.object({
+    maxSendAttemptsPerTask: Schema.number()
+      .min(1)
+      .max(MAX_SEND_ATTEMPT_LIMIT)
+      .step(1)
+      .default(DEFAULT_SEND_ATTEMPT_LIMIT)
+      .description('数字员工每次任务的发送尝试上限；本地参数校验不计入'),
     businessEvents: Schema.object({
       todo: Schema.boolean().default(false).description('待办事件'),
       calendar: Schema.boolean().default(false).description('日历事件'),
       approval: Schema.boolean().default(false).description('审批事件'),
     }).default({ todo: false, calendar: false, approval: false }),
   }).default({
+    maxSendAttemptsPerTask: DEFAULT_SEND_ATTEMPT_LIMIT,
     businessEvents: { todo: false, calendar: false, approval: false },
   }),
   accounts: Schema.array(AccountConfigSchema)

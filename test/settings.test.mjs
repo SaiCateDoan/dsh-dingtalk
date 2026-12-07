@@ -68,6 +68,7 @@ test('settings snapshots expose preferences but omit credentials, account bindin
   assert.equal(snapshot.legacyAccount, false)
   assert.doesNotMatch(JSON.stringify(Config.toJSON()), /"(?:outputMode|a2uiCharts)"/)
   assert.deepEqual(Config({}).digitalEmployeeFeatures, {
+    maxSendAttemptsPerTask: 12,
     businessEvents: { todo: false, calendar: false, approval: false },
   })
   assert.equal(snapshot.values.interactionMode, 'auto')
@@ -86,6 +87,22 @@ test('settings snapshots expose preferences but omit credentials, account bindin
       sessionScope: 'chat',
     },
   })
+})
+
+test('per-task send limit defaults to 12 and persists only integers from 1 to 100', async () => {
+  const f = fixture()
+  const key = 'digitalEmployeeFeatures.maxSendAttemptsPerTask'
+  assert.equal((await f.read()).values[key], 12)
+  for (const invalid of [0, 101, 2.5, '12', '']) {
+    assert.equal((await f.write(patch(await f.read(), { [key]: invalid }))).status, 400)
+    assert.throws(() => Config({ digitalEmployeeFeatures: { maxSendAttemptsPerTask: invalid } }))
+  }
+  assert.equal(f.writes(), 0)
+  for (const limit of [1, 100]) {
+    assert.equal((await f.write(patch(await f.read(), { [key]: limit }))).status, 200)
+    assert.equal((await f.read()).values[key], limit)
+    assert.equal(f.raw().digitalEmployeeFeatures.maxSendAttemptsPerTask, limit)
+  }
 })
 
 test('allowlisted edits preserve unrelated raw config and reject stale drafts inside Host edit', async () => {

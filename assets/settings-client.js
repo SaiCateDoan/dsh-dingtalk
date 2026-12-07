@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
         ['digitalEmployeeFeatures.businessEvents.calendar', 'calendar', 'boolean'],
         ['digitalEmployeeFeatures.businessEvents.approval', 'approval', 'boolean'],
         ['interactionMode', 'interactionMode', ['auto', 'text']],
+        ['digitalEmployeeFeatures.maxSendAttemptsPerTask', 'maxSendAttempts', 'number', 1, 100],
       ],
       connector: [
         ['replyMode.direct', 'directReply', ['aicard', 'markdown', 'text']],
@@ -48,6 +49,9 @@ window.__ModuleLoader__.load({
         intro:
           'Manage digital employee and robot behavior. Use the local setup command to add accounts, change credentials, or bind an administrator.',
         employee: 'Digital employees',
+        maxSendAttempts: 'Send attempts per task',
+        maxSendAttemptsHint:
+          '1–100 (default 12). Text, charts, and cards share this limit. Failed sends count; invalid inputs and card completion updates do not.',
         employeeNote:
           'These preferences apply to all bound digital employees. Business events require the corresponding DingTalk permissions.',
         connector: 'Robot messages',
@@ -120,6 +124,9 @@ window.__ModuleLoader__.load({
         nav: '钉钉',
         intro: '管理数字员工和机器人行为。添加账号、修改凭据或绑定管理员，请在本机运行 setup。',
         employee: '数字员工',
+        maxSendAttempts: '每次任务的发送上限',
+        maxSendAttemptsHint:
+          '1–100 次，默认 12 次。文字、图表和卡片共用额度。发出请求即计入，参数错误和卡片完结更新不计入。',
         employeeNote: '这些设置适用于所有已绑定的数字员工。业务事件需要相应的钉钉权限。',
         connector: '机器人消息',
         access: '机器人访问权限',
@@ -300,7 +307,7 @@ window.__ModuleLoader__.load({
         groupAccess: { none: 'groupAccess.none', allowlist: 'groupAccess.allowlist', all: 'groupAccess.all' },
         sessionScope: { chat: 'sessionScope.chat', 'chat-sender': 'sessionScope.chat-sender' },
       }
-      const row = ([key, label, type, min], account) => {
+      const row = ([key, label, type, min, max], account) => {
         const accepted = (account?.values ?? snapshot.values)[key]
         const original = type === 'list' ? accepted.join('\n') : accepted
         const changes = account
@@ -347,6 +354,8 @@ window.__ModuleLoader__.load({
           input = h('input', {
             type,
             min,
+            max,
+            'aria-describedby': label === 'maxSendAttempts' ? 'dsh-dingtalk-send-limit-hint' : undefined,
             step: 1,
             required: true,
             value,
@@ -355,7 +364,10 @@ window.__ModuleLoader__.load({
         } else {
           input = h('input', { type, maxLength: 4096, value, onChange: (event) => update(event.target.value) })
         }
-        return h('label', { key }, h('span', null, t(label)), input)
+        const field = h('label', { key }, h('span', null, t(label)), input)
+        return label === 'maxSendAttempts'
+          ? h(React.Fragment, { key }, field, h('p', { id: 'dsh-dingtalk-send-limit-hint' }, t('maxSendAttemptsHint')))
+          : field
       }
       const group = (name, note, children, key = name) =>
         h(

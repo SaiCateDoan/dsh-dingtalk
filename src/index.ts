@@ -319,6 +319,7 @@ async function startDigitalEmployee(
     sink: replySink,
     dwsProfile: employee.dwsProfile,
     operator: employee.operatorOpenDingTalkId,
+    maxSendAttemptsPerTask: features?.maxSendAttemptsPerTask,
   })
   renderer = new DigitalEmployeeTextRenderer(replySink, log, true)
   approvals = new DigitalEmployeeApprovalManager(

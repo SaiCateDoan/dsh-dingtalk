@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { configuredAccountSpecs } from './accounts.js'
-import type { Config } from './config.js'
+import { DEFAULT_SEND_ATTEMPT_LIMIT, MAX_SEND_ATTEMPT_LIMIT, type Config } from './config.js'
 
 export const settingsPath = '/api/dsh-dingtalk/settings'
 export const settingsSavePath = `${settingsPath}/save`
@@ -25,6 +25,8 @@ const reply = oneOf('aicard', 'markdown', 'text')
 
 // Deliberately not inferred from Config: a new schema field never becomes browser-visible by accident.
 const fields: Record<string, Field> = {
+  'digitalEmployeeFeatures.maxSendAttemptsPerTask': (value) =>
+    typeof value === 'number' && positiveInt(value) && value <= MAX_SEND_ATTEMPT_LIMIT,
   'digitalEmployeeFeatures.businessEvents.todo': bool,
   'digitalEmployeeFeatures.businessEvents.calendar': bool,
   'digitalEmployeeFeatures.businessEvents.approval': bool,
@@ -80,6 +82,7 @@ function project(value: unknown, rules: Record<string, Field>): RecordValue {
 
 export function settingsSnapshot(config: Config) {
   const values = project(config, fields)
+  values['digitalEmployeeFeatures.maxSendAttemptsPerTask'] ??= DEFAULT_SEND_ATTEMPT_LIMIT
   if (config.attachImages !== undefined) values.imageMode = config.attachImages ? 'always' : 'never'
   const legacyAccount = config.accounts.length === 0
   // Use the same effective fallbacks as the connector, including for a disabled configured account.

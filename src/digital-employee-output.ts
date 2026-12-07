@@ -1,3 +1,4 @@
+import { DEFAULT_SEND_ATTEMPT_LIMIT } from './config.js'
 import type { HostAgent, HostToolDefinition } from './host.js'
 import type { DwsDigitalEmployeeReplySink } from './digital-employee-reply-sink.js'
 import type { DigitalEmployeeEvent } from './digital-employee-types.js'
@@ -76,6 +77,7 @@ export class DigitalEmployeeOutput {
       sink: Pick<DwsDigitalEmployeeReplySink, 'reply' | 'operatorPrivate' | 'audit' | 'assertBindingRunning'>
       dwsProfile: string
       operator: string
+      maxSendAttemptsPerTask?: number
     },
   ) {}
 
@@ -132,23 +134,23 @@ export class DigitalEmployeeOutput {
           if (raw?.topic === 'custom') return { guide: DIGITAL_EMPLOYEE_CUSTOM_CARD_GUIDE }
           throw new Error('invalid_dingtalk_card_help_topic')
         }
-        if (active.count >= 12) throw new Error('dingtalk_output_limit')
         const text = raw?.text
         if (
           name === 'send_dingtalk_message' &&
           (typeof text !== 'string' || !text.trim() || text.length > 4000 || Object.keys(raw ?? {}).length !== 1)
         )
           throw new Error('invalid_dingtalk_text')
-        const sequence = ++active.count
         const { route } = active
         const event = 'event' in route ? route.event : undefined
         const eventId = 'event' in route ? route.event.eventId : route.businessEventId
         const operationType =
           name === 'send_dingtalk_chart' ? 'chart_tool' : name === 'send_dingtalk_card' ? 'card_tool' : 'message_tool'
         const task = active.tail.then(async () => {
-          if (active.uncertain) throw new Error('dingtalk_output_previous_delivery_unknown')
           if (this.routes.get(agent) !== active) throw new Error('dingtalk_output_route_unavailable')
           signal.throwIfAborted()
+          const limit = this.options.maxSendAttemptsPerTask ?? DEFAULT_SEND_ATTEMPT_LIMIT
+          if (active.count >= limit) throw new Error('dingtalk_output_limit')
+          if (active.uncertain) throw new Error('dingtalk_output_previous_delivery_unknown')
           // Validation and offline construction happen before any write boundary. Invalid input can be corrected.
           const card =
             name === 'send_dingtalk_card'
@@ -165,6 +167,9 @@ export class DigitalEmployeeOutput {
             this.options.sink.audit({ eventId, sessionId: agent.id, operationType, status })
           await audit('started')
           signal.throwIfAborted()
+          if (this.routes.get(agent) !== active) throw new Error('dingtalk_output_route_unavailable')
+          // Charge once when entering the send path, after validation, binding checks, and audit.
+          const sequence = ++active.count
           let status: 'accepted' | 'delivered'
           try {
             if (card) {
@@ -196,6 +201,40 @@ export class DigitalEmployeeOutput {
             active.uncertain = true
             await audit('failed')
             throw new Error('dingtalk_output_failed_or_unknown_no_retry')
+          } finally {
+            // The serialized send that consumes the last slot owns the notice, even if that send fails.
+            if (sequence === limit) {
+              const purpose = 'output_limit_notice'
+              const notice = `本次任务已达到钉钉发送上限（${limit} 次）。本轮不再发送；如需继续，请发一条新消息。`
+              const canNotify = () => !this.abort.signal.aborted && this.routes.get(agent) === active
+              if (canNotify()) {
+                try {
+                  await this.options.sink.audit({
+                    eventId,
+                    sessionId: agent.id,
+                    operationType: purpose,
+                    status: 'started',
+                  })
+                  if (canNotify()) {
+                    const result = event
+                      ? await this.options.sink.reply(event, agent.id, notice, purpose)
+                      : await this.options.sink.operatorPrivate(notice, purpose, `business:${eventId}:limit`)
+                    if (!event)
+                      await this.options.sink.audit({
+                        eventId,
+                        sessionId: agent.id,
+                        operationType: purpose,
+                        status: result.deliveryStatus,
+                      })
+                  }
+                } catch {
+                  // Never retry the notice or replace the original tool result with a notice failure.
+                  await this.options.sink
+                    .audit({ eventId, sessionId: agent.id, operationType: purpose, status: 'failed' })
+                    .catch(() => undefined)
+                }
+              }
+            }
           }
           try {
             await audit(status)

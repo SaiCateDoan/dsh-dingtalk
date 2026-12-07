@@ -3,7 +3,7 @@ import test from 'node:test'
 import { DigitalEmployeeOutput } from '../lib/digital-employee-output.js'
 import { DigitalEmployeeTextRenderer } from '../lib/digital-employee-renderer.js'
 
-function fixture() {
+function fixture(maxSendAttemptsPerTask) {
   const tools = new Map()
   const calls = []
   const agent = {
@@ -30,7 +30,12 @@ function fixture() {
     },
     async assertBindingRunning() {},
   }
-  const output = new DigitalEmployeeOutput({ sink, dwsProfile: 'corp:employee', operator: 'owner' })
+  const output = new DigitalEmployeeOutput({
+    sink,
+    dwsProfile: 'corp:employee',
+    operator: 'owner',
+    maxSendAttemptsPerTask,
+  })
   return { output, agent, tools, calls, sink }
 }
 
@@ -68,6 +73,66 @@ test('card tools are always offered and invalid cards do not block subsequent te
   assert.equal(calls.length, 0)
   await tools.get('send_dingtalk_message').execute({ text: 'fallback' }, exec)
   assert.equal(calls[0][0], 'reply')
+  await output.close()
+})
+
+test('only send attempts use the task quota; concurrent calls share it and a new task resets it', async () => {
+  const { output, agent, tools, calls, sink } = fixture(1)
+  const exec = { agent, signal: new AbortController().signal }
+  const event = { eventId: 'event', conversationId: 'original' }
+  output.bind(agent, { event })
+  const text = tools.get('send_dingtalk_message')
+  await assert.rejects(text.execute({ text: '' }, exec), /invalid_dingtalk_text/)
+  await assert.rejects(tools.get('send_dingtalk_chart').execute({ type: 'bar', title: 'test', data: [] }, exec))
+  await assert.rejects(tools.get('send_dingtalk_card').execute({ summary: 'test', messages: [] }, exec))
+  assert.deepEqual(calls, [])
+  const sent = text.execute({ text: 'first' }, exec)
+  const blocked = assert.rejects(text.execute({ text: 'second' }, exec), /dingtalk_output_limit/)
+  await Promise.all([sent, blocked])
+  assert.deepEqual(
+    calls.map((call) => call.at(-1)),
+    ['message_tool_1', 'output_limit_notice'],
+  )
+  assert.equal(calls[1][1], event)
+  assert.match(calls[1][3], /发送上限（1 次）/)
+  await assert.rejects(text.execute({ text: 'blocked again' }, exec), /dingtalk_output_limit/)
+  assert.equal(calls.length, 2)
+
+  output.bind(agent, { event: { ...event, eventId: 'next-event' } })
+  const originalReply = sink.reply
+  sink.reply = async (...args) => {
+    await originalReply(...args)
+    throw new Error('transport failure')
+  }
+  await assert.rejects(text.execute({ text: 'failed attempt' }, exec), /dingtalk_output_failed_or_unknown/)
+  await assert.rejects(text.execute({ text: 'blocked' }, exec), /dingtalk_output_limit/)
+  assert.deepEqual(
+    calls.slice(2).map((call) => call.at(-1)),
+    ['message_tool_1', 'output_limit_notice'],
+  )
+  await output.close()
+})
+
+test('limit notice uses the bound supervisor for business tasks and its failure does not fail the last send', async () => {
+  const { output, agent, tools, calls, sink } = fixture(1)
+  const original = sink.operatorPrivate
+  sink.operatorPrivate = async (...args) => {
+    const result = await original(...args)
+    if (args[1] === 'output_limit_notice') throw new Error('notice failed')
+    return result
+  }
+  output.bind(agent, { businessEventId: 'test' })
+  const tool = tools.get('send_dingtalk_message')
+  const exec = { agent, signal: new AbortController().signal }
+  assert.deepEqual(await tool.execute({ text: 'last' }, exec), { status: 'delivered' })
+  await assert.rejects(tool.execute({ text: 'over' }, exec), /dingtalk_output_limit/)
+  assert.deepEqual(
+    calls.map((call) => [call[0], call[2]]),
+    [
+      ['private', 'business_notification'],
+      ['private', 'output_limit_notice'],
+    ],
+  )
   await output.close()
 })
 

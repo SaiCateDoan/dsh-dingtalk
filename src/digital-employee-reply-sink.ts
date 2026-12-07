@@ -154,7 +154,7 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
       result = await this.execJson(this.replyArgs(event, key), text)
     } catch (error) {
       this.options.onFailure('reply_failed')
-      if (error instanceof DwsCommandError && error.deliveryUnknown) {
+      if (purpose !== 'output_limit_notice' && error instanceof DwsCommandError && error.deliveryUnknown) {
         await this.notifyDeliveryUnknown(event, sessionId)
       }
       throw error
@@ -243,7 +243,7 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
           '--markdown',
           '-',
           '--title',
-          '数字员工审批',
+          operationType === 'output_limit_notice' ? '钉钉发送上限提醒' : '数字员工审批',
           '--body-stdin',
           '--wait-delivery',
           '--employee-context',
