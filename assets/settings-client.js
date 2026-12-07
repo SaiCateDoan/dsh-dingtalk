@@ -193,11 +193,11 @@ window.__ModuleLoader__.load({
       },
     }
     const styles = `
-      .dsh-dingtalk-settings { color: var(--dsw-alias-label-primary); }
-      .dsh-dingtalk-settings h2 { font-size: 16px; margin: 0 0 8px; }
-      .dsh-dingtalk-settings p { margin: 0 0 12px; color: var(--dsw-alias-label-secondary); }
+      .dsh-dingtalk-settings { color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }
+      .dsh-dingtalk-settings h2, .dsh-dingtalk-settings legend, .dsh-dingtalk-settings summary { font-size: 14px; line-height: 20px; font-weight: 500; margin: 0 0 8px; }
+      .dsh-dingtalk-settings .dsh-dingtalk-settings-title { font-size: 16px; line-height: 24px; }
+      .dsh-dingtalk-settings p { font-size: 12px; line-height: 18px; margin: 0 0 12px; color: var(--dsw-alias-label-secondary); }
       .dsh-dingtalk-settings fieldset { margin: 0 0 18px; padding: 0 0 0.5rem; border: 0; min-inline-size: 0; }
-      .dsh-dingtalk-settings legend, .dsh-dingtalk-settings summary { font-weight: 600; margin-bottom: 8px; }
       .dsh-dingtalk-settings details { margin-bottom: 18px; }
       .dsh-dingtalk-settings label { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--dsw-alias-border-l2); }
       .dsh-dingtalk-settings :is(select,input:not([type=checkbox]),textarea,button) { font: inherit; background: var(--dsw-alias-bg-layer-2); color: inherit; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 10px; max-inline-size: 100%; }
@@ -382,7 +382,7 @@ window.__ModuleLoader__.load({
         'section',
         { className: 'dsh-dingtalk-settings', 'aria-busy': saving || loading },
         h('style', null, styles),
-        h('h2', null, t('nav')),
+        h('h2', { className: 'dsh-dingtalk-settings-title' }, t('nav')),
         h('p', null, t('intro')),
         snapshot
           ? h(
