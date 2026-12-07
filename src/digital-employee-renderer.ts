@@ -18,7 +18,8 @@ import { describeTurnError } from './errors.js'
 const EMPTY_MODEL_RESPONSE = '模型本次未产出正文，请稍后重试。'
 
 interface TurnState {
-  event: DigitalEmployeeEvent
+  event?: DigitalEmployeeEvent
+  silent: boolean
   finalParts: string[]
   chunks: string[]
   settle(): void
@@ -27,18 +28,25 @@ interface TurnState {
 
 export class DigitalEmployeeTextRenderer {
   private readonly pendingEvents = new Map<string, DigitalEmployeeEvent>()
+  private readonly silentMessages = new Set<string>()
   private readonly states = new Map<string, TurnState>()
 
   constructor(
     private readonly runtime: DigitalEmployeeReplySink,
     private readonly log: (line: string) => void,
+    private readonly toolOnly = false,
   ) {}
 
   accept(input: DigitalEmployeeInbound): void {
     this.pendingEvents.set(input.message.msgId, input.event)
   }
 
+  acceptSilent(messageId: string): void {
+    this.silentMessages.add(messageId)
+  }
+
   discard(messageId: string): void {
+    this.silentMessages.delete(messageId)
     this.pendingEvents.delete(messageId)
   }
 
@@ -49,25 +57,35 @@ export class DigitalEmployeeTextRenderer {
       state?.settle()
     }
     this.pendingEvents.clear()
+    this.silentMessages.clear()
   }
 
   onInbound(sessionId: string, msg: InboundMessage): Promise<void> {
     const event = this.pendingEvents.get(msg.msgId)
     this.pendingEvents.delete(msg.msgId)
-    if (!event) return Promise.reject(new Error('missing_digital_employee_reply_context'))
+    const silent = this.silentMessages.delete(msg.msgId) || this.toolOnly
+    if (!event && !silent) return Promise.reject(new Error('missing_digital_employee_reply_context'))
     let settle!: () => void
     let fail!: (error: unknown) => void
     const settled = new Promise<void>((resolve, reject) => {
       settle = resolve
       fail = reject
     })
-    this.states.set(sessionId, { event, finalParts: [], chunks: [], settle, fail })
+    this.states.set(sessionId, { event, silent, finalParts: [], chunks: [], settle, fail })
     return settled
   }
 
   onSessionEvent(session: HostSession, event: HostSessionEvent): void {
     const state = this.states.get(session.id)
     if (!state) return
+    if (state.silent) {
+      if (event.type === 'turn/end') {
+        this.states.delete(session.id)
+        if (event.data?.reason?.kind === 'error') state.fail(new Error('digital_employee_turn_failed'))
+        else state.settle()
+      }
+      return
+    }
     if (event.type === 'assistant/chunk') {
       const chunk = event.data?.chunk
       if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') state.chunks.push(chunk.text)
@@ -104,6 +122,7 @@ export class DigitalEmployeeTextRenderer {
         .join('\n\n')
         .trim() || EMPTY_MODEL_RESPONSE
     try {
+      if (!state.event) throw new Error('missing_digital_employee_reply_context')
       await this.runtime.reply(state.event, sessionId, text)
       state.settle()
     } catch (error) {

@@ -1,0 +1,269 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { Config } from '../lib/config.js'
+import { createSettingsHandler, registerDingTalkSettings, settingsPath, settingsSavePath } from '../lib/settings.js'
+
+const address = `http://localhost${settingsPath}`
+
+function fixture(raw = {}, options = {}) {
+  const fiber = { effectiveConfig: Config(raw), resolveConfig: (value) => Config(structuredClone(value)) }
+  const entry = { fiber }
+  let writes = 0
+  const editor = {
+    entries: () => (options.unavailable ? [] : [entry]),
+    async edit(target, edit) {
+      assert.equal(target, entry)
+      const result = edit(structuredClone(raw))
+      if (options.reject) throw new Error('unredacted editor detail')
+      if (options.reload) await options.reload()
+      raw = result
+      fiber.effectiveConfig = Config(structuredClone(result))
+      ++writes
+    },
+  }
+  const request = createSettingsHandler(entry, editor)
+  return {
+    entry,
+    editor,
+    request,
+    read: async () => (await request(new Request(address))).json(),
+    write: (data, headers = { 'content-type': 'application/json' }) =>
+      request(new Request(address, { method: 'POST', headers, body: JSON.stringify(data) })),
+    raw: () => raw,
+    writes: () => writes,
+  }
+}
+
+function patch(snapshot, values = {}, accounts = {}) {
+  return { revision: snapshot.revision, values, accounts }
+}
+
+test('settings snapshots expose preferences but omit credentials, account binding and unlisted config', async () => {
+  const raw = {
+    clientId: 'opaque-root-app',
+    clientSecret: 'opaque-root-password',
+    ownerStaffId: 'opaque-root-owner',
+    accounts: [
+      {
+        id: 'bot-a',
+        enabled: false,
+        clientId: 'opaque-account-app',
+        clientSecret: 'opaque-account-password',
+        clientSecretRef: 'opaque_reference',
+        ownerStaffId: 'opaque-account-owner',
+        allowedSenders: ['allowed-one'],
+      },
+    ],
+    digitalEmployees: [{ agentUuid: 'opaque-uuid', dwsProfile: 'opaque-profile', operatorOpenDingTalkId: 'opaque-id' }],
+    extra: { privateData: 'opaque-private' },
+  }
+  const f = fixture(raw)
+  const response = await f.request(new Request(address))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const snapshot = await response.json()
+  assert.doesNotMatch(JSON.stringify(snapshot), /opaque/)
+  assert.equal(snapshot.legacyAccount, false)
+  assert.equal(snapshot.values['digitalEmployeeFeatures.outputMode'], 'tools')
+  for (const key of ['businessEvents.todo', 'businessEvents.calendar', 'businessEvents.approval', 'a2uiCharts'])
+    assert.equal(snapshot.values[`digitalEmployeeFeatures.${key}`], false)
+  assert.deepEqual(snapshot.accounts[0], {
+    id: 'bot-a',
+    values: {
+      enabled: false,
+      senderAccess: 'owner',
+      allowedSenders: ['allowed-one'],
+      groupAccess: 'none',
+      groupAllowlist: [],
+      sessionScope: 'chat',
+    },
+  })
+})
+
+test('allowlisted edits preserve unrelated raw config and reject stale drafts inside Host edit', async () => {
+  const f = fixture({
+    accounts: [{ id: 'bot-a', clientSecret: 'opaque-account-password' }],
+    digitalEmployeeFeatures: { businessEvents: { calendar: true } },
+    replyMode: { group: 'markdown' },
+    attachImages: false,
+    unknownExpression: { __jsExpr: '1 + 2' },
+  })
+  const snapshot = await f.read()
+  assert.equal(snapshot.values.imageMode, 'never')
+  const data = patch(
+    snapshot,
+    {
+      'digitalEmployeeFeatures.businessEvents.todo': true,
+      'digitalEmployeeFeatures.a2uiCharts': true,
+      'replyMode.direct': 'text',
+      imageMode: 'auto',
+    },
+    { 'bot-a': { groupAccess: 'allowlist', groupAllowlist: ['group-one'] } },
+  )
+  const response = await f.write(data)
+  assert.equal(response.status, 200)
+  const accepted = await response.json()
+  assert.deepEqual(accepted, await f.read())
+  assert.equal(accepted.values.imageMode, 'auto')
+  assert.equal(accepted.values['digitalEmployeeFeatures.businessEvents.calendar'], true)
+  assert.deepEqual(f.raw(), {
+    accounts: [
+      { id: 'bot-a', clientSecret: 'opaque-account-password', groupAccess: 'allowlist', groupAllowlist: ['group-one'] },
+    ],
+    digitalEmployeeFeatures: { businessEvents: { calendar: true, todo: true }, a2uiCharts: true },
+    replyMode: { group: 'markdown', direct: 'text' },
+    imageMode: 'auto',
+    unknownExpression: { __jsExpr: '1 + 2' },
+  })
+  const conflict = await f.write(data)
+  assert.equal(conflict.status, 409)
+  assert.deepEqual(await conflict.json(), { error: 'conflict' })
+  assert.equal(f.writes(), 1)
+})
+
+test('legacy settings edit access at root without migrating credentials or enabling/disabling legacy robot', async () => {
+  const f = fixture({ clientSecret: 'opaque-root-password' })
+  const current = await f.read()
+  assert.equal(current.legacyAccount, true)
+  assert.equal((await f.write(patch(current, {}, { default: { enabled: false } }))).status, 400)
+  assert.equal(
+    (await f.write(patch(current, {}, { default: { senderAccess: 'allowlist', allowedSenders: ['id-a'] } }))).status,
+    200,
+  )
+  assert.deepEqual(f.raw(), {
+    clientSecret: 'opaque-root-password',
+    senderAccess: 'allowlist',
+    allowedSenders: ['id-a'],
+  })
+})
+
+test('forbidden keys, invalid values and oversized requests are rejected before persistence', async () => {
+  const f = fixture({ accounts: [{ id: 'bot-a' }] })
+  const current = await f.read()
+  for (const data of [
+    patch(current, { clientSecret: 'ignored' }),
+    patch(current, { digitalEmployees: [] }),
+    patch(current, { 'digitalEmployeeFeatures.a2uiCharts': 'true' }),
+    patch(current, { 'streaming.throttleMs': -5 }),
+    patch(current, {}, { 'bot-a': { clientSecretRef: 'ignored' } }),
+    patch(current, {}, { 'does-not-exist': { enabled: true } }),
+    patch(current, {}, { 'bot-a': { allowedSenders: Array(500).fill('a'.repeat(256)) } }),
+    JSON.parse(`{"revision":"${current.revision}","values":{"__proto__":true},"accounts":{}}`),
+  ])
+    assert.equal((await f.write(data)).status, 400)
+  assert.equal((await f.write(patch(current), { 'content-type': 'text/plain' })).status, 415)
+  assert.equal(f.writes(), 0)
+})
+
+test('editor refusal stays generic, and missing editor entries cannot leak snapshots', async () => {
+  const f = fixture({}, { reject: true })
+  const response = await f.write(patch(await f.read(), { asyncMode: true }))
+  assert.equal(response.status, 503)
+  assert.deepEqual(await response.json(), { error: 'unavailable' })
+  assert.equal(f.writes(), 0)
+  const hidden = fixture({}, { unavailable: true })
+  assert.deepEqual(await hidden.read(), { error: 'unavailable' })
+})
+
+test('Host registration uses owner-authenticated Connection seat; a route can reply after it is replaced', async () => {
+  const routes = new Map()
+  const f = fixture(
+    {},
+    {
+      reload: async () => {
+        routes.clear()
+        register()
+      },
+    },
+  )
+  function register() {
+    registerDingTalkSettings({
+      fiber: { entry: f.entry },
+      inject(keys, callback) {
+        assert.deepEqual(keys, ['connection', 'configEditor'])
+        callback({
+          configEditor: f.editor,
+          connection: {
+            fetch: {
+              register(next) {
+                routes.set(next.path, next)
+              },
+            },
+          },
+        })
+      },
+    })
+  }
+  register()
+  const readRoute = routes.get(settingsPath)
+  const before = routes.get(settingsSavePath)
+  assert.equal(readRoute.requestBody, 'buffered')
+  assert.deepEqual(readRoute.methods, ['GET'])
+  assert.equal(before.requestBody, 'streaming')
+  assert.deepEqual(before.methods, ['POST'])
+  const result = await before.fetch(
+    new Request(`http://localhost${settingsSavePath}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch(await f.read(), { debug: true })),
+    }),
+  )
+  assert.notEqual(routes.get(settingsSavePath), before)
+  assert.equal((await result.json()).values.debug, true)
+})
+
+test('packaged web factory registers a localized Settings section without Client runtime imports', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  const web = pkg.dsh.client
+  assert.equal(web.platform, 'web')
+  assert.ok(web.inject.includes('@deepseek-ai/dsh-client-ui-settings-general'))
+  const source = await readFile(new URL(`../${pkg.exports['./client']}`, import.meta.url), 'utf8')
+  let module
+  runInNewContext(source, {
+    window: {
+      __ModuleLoader__: {
+        load(value) {
+          module = value
+        },
+      },
+    },
+  })
+  assert.equal(module.id, pkg.name)
+  const client = module.factory((module) => {
+    assert.equal(module, 'react')
+    return {
+      createElement() {
+        throw new Error('components must not render during registration')
+      },
+    }
+  })
+  let dictionary
+  let locale = 'en'
+  let section
+  client.apply({
+    effect: (setup) => setup(),
+    locale: {
+      register(_ns, data) {
+        dictionary = data
+      },
+      bind: () => (key) => dictionary[locale][key],
+    },
+    slots: {
+      inject(name, setup) {
+        assert.equal(name, 'settings.section')
+        setup()
+      },
+      register(options, component) {
+        section = options
+        assert.equal(typeof component, 'function')
+      },
+    },
+  })
+  assert.equal(section.id, 'dsh-dingtalk')
+  assert.equal(section.label(), 'DingTalk')
+  locale = 'zh'
+  assert.equal(section.label(), '钉钉')
+  assert.deepEqual(Object.keys(dictionary.zh).sort(), Object.keys(dictionary.en).sort())
+})

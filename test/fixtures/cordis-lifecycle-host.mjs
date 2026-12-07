@@ -57,6 +57,7 @@ root.provide('llm', {})
 const config = {
   accounts: [{ id: 'disabled-fixture', enabled: false }],
   digitalEmployees: [],
+  digitalEmployeeFeatures: { outputMode: 'text' },
   workspace: path.join(dir, 'workspace'),
   tools: { enabled: false },
 }

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DingTalk connector",
+    "description": "Connect DingTalk robots and digital employees to DeepSeek Harness. Manage connector behavior in Settings → DingTalk; use the local setup command to configure credentials and bindings."
+  }
+}

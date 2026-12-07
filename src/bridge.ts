@@ -32,7 +32,7 @@ export interface BridgeOptions {
   /** Default agent-preset composition (tools); empty when the deployment has no roster. */
   compose(): Promise<{ agentPreset?: string; setup?: AgentSetup }>
   /** Refresh transport context for tools that wait on channel input. */
-  onAgentMessage(agent: HostAgent, msg: InboundMessage, cwd: string): void | Promise<void>
+  onAgentMessage(agent: HostAgent, msg: InboundMessage, cwd: string): void | (() => void) | Promise<void | (() => void)>
   /** Resolve one inbound picture into a stored attachment block; null = degrade to text note. */
   resolveImage?(downloadCode: string, scopeKey: string): Promise<ImageBlock | null>
   /** 文件落盘到当前会话 cwd 后，以明确的文本引用交给宿主。 */
@@ -69,40 +69,44 @@ export class Bridge {
     if (this.closed) throw new Error('employee_stopping')
     const cwd = this.opts.workspaceOverrides.get(scopeKey) ?? this.opts.cwd
     const agent = await this.agentFor(scopeKey, cwd)
-    await this.opts.onAgentMessage(agent, msg, cwd)
-    if (this.closed) throw new Error('employee_stopping')
-    const settled = this.renderer.onInbound(agent.id, msg)
-    const content: Array<TextBlock | ImageBlock> = []
-    const parts = msg.contentParts?.length
-      ? msg.contentParts
-      : [
-          ...(msg.imageDownloadCodes ?? []).map((downloadCode) => ({ type: 'image' as const, downloadCode })),
-          ...(msg.text ? [{ type: 'text' as const, text: msg.text }] : []),
-        ]
-    for (const part of parts) {
-      if (part.type === 'text') {
-        content.push({ type: 'text', text: part.text })
-      } else if (part.type === 'file') {
-        content.push(
-          this.opts.resolveFile
-            ? await this.opts.resolveFile(part, scopeKey, cwd)
-            : { type: 'text', text: '（文件接收不可用，文件尚未保存）' },
-        )
-      } else if (this.opts.resolveImage) {
-        const image = await this.opts.resolveImage(part.downloadCode, scopeKey)
-        if (image) content.push(image)
-        else content.push({ type: 'text', text: '（用户发来一张图片，但图片接收失败）' })
+    const cleanup = await this.opts.onAgentMessage(agent, msg, cwd)
+    try {
+      if (this.closed) throw new Error('employee_stopping')
+      const settled = this.renderer.onInbound(agent.id, msg)
+      const content: Array<TextBlock | ImageBlock> = []
+      const parts = msg.contentParts?.length
+        ? msg.contentParts
+        : [
+            ...(msg.imageDownloadCodes ?? []).map((downloadCode) => ({ type: 'image' as const, downloadCode })),
+            ...(msg.text ? [{ type: 'text' as const, text: msg.text }] : []),
+          ]
+      for (const part of parts) {
+        if (part.type === 'text') {
+          content.push({ type: 'text', text: part.text })
+        } else if (part.type === 'file') {
+          content.push(
+            this.opts.resolveFile
+              ? await this.opts.resolveFile(part, scopeKey, cwd)
+              : { type: 'text', text: '（文件接收不可用，文件尚未保存）' },
+          )
+        } else if (this.opts.resolveImage) {
+          const image = await this.opts.resolveImage(part.downloadCode, scopeKey)
+          if (image) content.push(image)
+          else content.push({ type: 'text', text: '（用户发来一张图片，但图片接收失败）' })
+        }
       }
+      if (content.length === 0) content.push({ type: 'text', text: '（用户发来一张图片）' })
+      agent.followup({
+        id: randomUUID(),
+        role: 'user',
+        content,
+        source: { kind: 'user' },
+      })
+      await settled
+      return agent.id
+    } finally {
+      cleanup?.()
     }
-    if (content.length === 0) content.push({ type: 'text', text: '（用户发来一张图片）' })
-    agent.followup({
-      id: randomUUID(),
-      role: 'user',
-      content,
-      source: { kind: 'user' },
-    })
-    await settled
-    return agent.id
   }
 
   private async agentFor(conversationId: string, cwd: string): Promise<HostAgent> {

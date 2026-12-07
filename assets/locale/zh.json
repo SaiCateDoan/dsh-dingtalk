@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "钉钉连接器",
+    "description": "将钉钉机器人与数字员工接入 DeepSeek Harness。在「设置 → 钉钉」管理连接器行为；凭据与绑定通过本机 setup 命令配置。"
+  }
+}

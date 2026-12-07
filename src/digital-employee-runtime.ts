@@ -2,6 +2,15 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { chmodSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { LocalDigitalEmployeeAuditLog } from './digital-employee-audit.js'
+import {
+  BusinessEventSubscription,
+  businessEventTopic,
+  enabledBusinessEventKinds,
+  type BusinessEventSubscriptionStatus,
+  type DigitalEmployeeBusinessEvent,
+  type DigitalEmployeeBusinessEventFeatures,
+  type DigitalEmployeeBusinessEventKind,
+} from './digital-employee-business-events.js'
 import { atomicPrivateJsonWrite, DigitalEmployeeLedger } from './digital-employee-ledger.js'
 import { DwsDigitalEmployeeReplySink, sanitizedDwsEnvironment } from './digital-employee-reply-sink.js'
 import type { DigitalEmployeeEvent, DigitalEmployeeInbound } from './digital-employee-types.js'
@@ -27,6 +36,7 @@ export interface DigitalEmployeeRuntimeStatus {
   lastAuditAt?: number
   capabilitiesVerifiedAt?: number
   subscriptionTopics?: string[]
+  businessEventSubscriptions?: Partial<Record<DigitalEmployeeBusinessEventKind, BusinessEventSubscriptionStatus>>
   failureCode?: string
 }
 
@@ -38,6 +48,8 @@ export interface DigitalEmployeeRuntimeOptions {
   readyTimeoutMs?: number
   log(line: string): void
   onMessage(input: DigitalEmployeeInbound): void | Promise<void>
+  businessEvents?: Partial<DigitalEmployeeBusinessEventFeatures>
+  onBusinessEvent?(event: DigitalEmployeeBusinessEvent): void | Promise<void>
   onCardAction?(event: unknown): void
   /** 仅订阅启动失败且尚未发卡时调用，撤销 A2UI 后再启动原文字订阅。 */
   onCardUnavailable?(): void
@@ -122,6 +134,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
   private lastRetryable: boolean | undefined
   private heartbeat?: ReturnType<typeof setInterval>
   private preparation?: Promise<void>
+  private readonly businessSubscriptions: BusinessEventSubscription[] = []
   readonly replySink: DwsDigitalEmployeeReplySink
 
   constructor(private readonly options: DigitalEmployeeRuntimeOptions) {
@@ -168,10 +181,11 @@ export class DwsDigitalEmployeeSource implements InboundSource {
           this.options.onCardUnavailable()
           this.options.log('a2ui subscription unavailable before delivery; using text interactions')
           await this.startConsumer()
-          return
+        } else if (!(await this.retryConsumer(this.lastRetryable))) {
+          throw error
         }
-        if (!(await this.retryConsumer(this.lastRetryable))) throw error
       }
+      if (!this.stopped) this.startBusinessSubscriptions()
     } catch (error) {
       if (!this.stopped && this.status.state !== 'failed') this.fail('digital_employee_start_failed')
       throw error
@@ -183,13 +197,63 @@ export class DwsDigitalEmployeeSource implements InboundSource {
     this.stopHeartbeat()
     const child = this.child
     this.child = undefined
-    if (child) await this.terminateChild(child)
+    await Promise.all([
+      ...(child ? [this.terminateChild(child)] : []),
+      ...this.businessSubscriptions.map((subscription) => subscription.stop()),
+    ])
     await this.eventChain
     this.updateStatus({ state: 'stopped' })
   }
 
   currentStatus(): DigitalEmployeeRuntimeStatus {
-    return { ...this.status }
+    return structuredClone(this.status)
+  }
+
+  private startBusinessSubscriptions(): void {
+    const onEvent = this.options.onBusinessEvent
+    const kinds = enabledBusinessEventKinds(this.options.businessEvents)
+    if (!onEvent || !kinds.length || this.businessSubscriptions.length) return
+    let ledger: DigitalEmployeeLedger
+    try {
+      ledger = new DigitalEmployeeLedger(path.join(this.options.stateDir, 'business-ledger.json'))
+    } catch {
+      this.options.log('business events unavailable (ledger_corrupt)')
+      try {
+        this.updateStatus({
+          businessEventSubscriptions: Object.fromEntries(
+            kinds.map((kind) => [
+              kind,
+              {
+                state: 'failed',
+                topic: businessEventTopic(kind),
+                failureCode: 'ledger_corrupt',
+              },
+            ]),
+          ),
+        })
+      } catch {
+        this.options.log('business event status update failed')
+      }
+      return
+    }
+    for (const kind of kinds) {
+      const subscription = new BusinessEventSubscription({
+        kind,
+        command: this.options.dwsCommand ?? 'dws',
+        argsPrefix: this.options.dwsArgsPrefix,
+        profile: this.options.employee.dwsProfile,
+        readyTimeoutMs: this.options.readyTimeoutMs,
+        ledger,
+        log: this.options.log,
+        onEvent,
+        onStatus: (status) =>
+          this.updateStatus({
+            businessEventSubscriptions: { ...this.status.businessEventSubscriptions, [kind]: status },
+          }),
+      })
+      this.businessSubscriptions.push(subscription)
+      subscription.start()
+    }
   }
 
   prepare(): Promise<void> {
@@ -441,6 +505,6 @@ export class DwsDigitalEmployeeSource implements InboundSource {
     mkdirSync(this.options.stateDir, { recursive: true, mode: 0o700 })
     const file = path.join(this.options.stateDir, 'runtime.json')
     atomicPrivateJsonWrite(file, this.status)
-    this.options.onStatus?.({ ...this.status })
+    this.options.onStatus?.(this.currentStatus())
   }
 }

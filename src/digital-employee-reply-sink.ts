@@ -226,9 +226,9 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
     }
   }
 
-  async operatorPrivate(text: string, operationType: string): Promise<DigitalEmployeeReplyResult> {
+  async operatorPrivate(text: string, operationType: string, dedupeKey?: string): Promise<DigitalEmployeeReplyResult> {
     const key = createHash('sha256')
-      .update(`${this.options.employee.agentUuid}\u0000${operationType}\u0000${Date.now()}`)
+      .update(`${this.options.employee.agentUuid}\u0000${operationType}\u0000${dedupeKey ?? Date.now()}`)
       .digest('hex')
     let result: unknown
     try {
@@ -366,6 +366,10 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
     )
       throw new Error('binding_not_authorized')
     return result
+  }
+
+  async assertBindingRunning(): Promise<void> {
+    await this.queryBinding()
   }
 
   async verifyBinding(): Promise<void> {

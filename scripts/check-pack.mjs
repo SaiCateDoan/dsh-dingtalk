@@ -45,6 +45,11 @@ const required = [
   'lib/bin.js',
   'lib/a2ui.js',
   'lib/a2ui.d.ts',
+  'lib/settings.js',
+  'assets/settings-client.js',
+  'assets/locale/en.json',
+  'assets/locale/zh.json',
+  'assets/icon.svg',
 ]
 const missing = required.filter((file) => !files.includes(file))
 if (missing.length) throw new Error(`NPM tarball 缺少必需文件：${missing.join(', ')}`)

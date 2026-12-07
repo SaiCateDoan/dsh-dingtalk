@@ -21,7 +21,13 @@
 
 接口与格式限制见钉钉官方文档：[接收文件下载](https://open.dingtalk.com/document/orgapp/download-the-file-content-of-the-robot-receiving-message.md)、[机器人消息类型](https://open.dingtalk.com/document/orgapp/types-of-messages-sent-by-robots.md)、[上传媒体文件](https://open.dingtalk.com/document/orgapp/upload-media-files.md)。
 
-## 数字员工 Channel（文本 MVP）
+## 数字员工 Channel
+
+在 DSH 网页 **设置 → 钉钉连接器** 管理连接器行为。数字员工默认采用工具输出：`send_dingtalk_message` 可在执行中向原聊天发多条消息，模型最终正文只留在 DSH。可切换到旧版最终文本回复。机器人通道的原有回复方式不变。
+
+- **A2UI 图表**：开启后使用 `send_dingtalk_chart` 发送柱状图、折线图或饼图；模型只提供标题和数据，不能指定收件人或提交原始卡片协议。卡片投递与客户端渲染需要企业授权及兼容客户端。
+- **业务事件**：可独立开启执行者待办创建、主日历变更、审批任务创建，默认关闭。事件使用数字员工自己的 DWS 身份订阅，不自动读取主管个人账户的数据。仅将标准化事件元数据交给 AI；业务通知只能发给绑定主管。某个订阅失败不影响聊天，状态可用 `doctor` 查看。
+- **授权**：员工绑定和平台发布范围继续通过 DWS/钉钉管理，不由回复设置扩大；工具发送结果未知时不自动重发。
 
 数字员工是与机器人平级的新 Channel：机器人仍可在不安装 DWS 的环境中工作；只有启用数字员工时才要求兼容 DWS companion runtime。DWS 负责 connect、授权码交换和 Profile 凭据，local_agent 信任平台投递授权（私聊可见即可聊，撤销后旧会话也不投递），群聊仅原生 @ 当前员工才触发回复；启动要求 DWS 声明 bindingAccessPolicy 并返回已验证的 platform 策略，不再逐条查询可见范围，也不依赖旧绑定主管查询字段迁移。其他场景返回 local_allowlist 并保留本地白名单及原群消息触发规则；DSH 负责事件进程、Session、Queue、Agent、文本回复和诊断，DSH 不保存 Token、AuthCode 或 Client Secret。
 

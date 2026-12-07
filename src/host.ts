@@ -106,6 +106,7 @@ export interface HostToolExecution {
 export interface HostAgentContext {
   readonly tools: {
     register(definition: HostToolDefinition): () => void
+    guard?(guard: (execution: { readonly name: string }) => string | undefined): () => void
   }
   /** Register a live user-interaction answerer scoped to this Agent. */
   on(

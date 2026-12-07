@@ -29,6 +29,7 @@ export interface DoctorCheck {
     | 'digital-employee-event'
     | 'digital-employee-reply'
     | 'digital-employee-audit'
+    | `digital-employee-business-${'todo' | 'calendar' | 'approval'}`
   status: DoctorResult
   code:
     | DiagnosticCode
@@ -52,6 +53,9 @@ export interface DoctorCheck {
     | 'digital-employee.reply-unobserved'
     | 'digital-employee.audit-observed'
     | 'digital-employee.audit-unobserved'
+    | 'digital-employee.business-ready'
+    | 'digital-employee.business-failed'
+    | 'digital-employee.business-unverified'
   message: string
 }
 
@@ -291,6 +295,31 @@ async function collectDigitalEmployeeReport(
       '尚未观察到本地审计成功',
     ),
   )
+  const business = runtime?.businessEventSubscriptions as Record<string, { state?: unknown }> | undefined
+  for (const [kind, label] of [
+    ['todo', '待办'],
+    ['calendar', '日历'],
+    ['approval', '审批'],
+  ] as const) {
+    const state = business?.[kind]?.state
+    if (!state) continue
+    const ready = runtimeFresh && state === 'ready'
+    const failed = runtimeFresh && state === 'failed'
+    checks.push({
+      id: `digital-employee-business-${kind}`,
+      status: ready ? 'pass' : failed ? 'warning' : 'unverified',
+      code: ready
+        ? 'digital-employee.business-ready'
+        : failed
+          ? 'digital-employee.business-failed'
+          : 'digital-employee.business-unverified',
+      message: ready
+        ? `${label}事件订阅已就绪`
+        : failed
+          ? `${label}事件订阅失败；不影响 IM 订阅`
+          : `${label}事件订阅尚未验证`,
+    })
+  }
   return {
     agentUuid: employee.agentUuid,
     dwsProfile: employee.dwsProfile,

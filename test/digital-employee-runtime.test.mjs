@@ -1199,7 +1199,11 @@ test(
     ]
     const first = createHost()
     hosts.push(first)
-    await apply(first.ctx, pluginConfig(path.join(root, 'workspace'), employees))
+    const config = {
+      ...pluginConfig(path.join(root, 'workspace'), employees),
+      digitalEmployeeFeatures: { outputMode: 'text' },
+    }
+    await apply(first.ctx, config)
     await waitFor(async () => {
       try {
         const records = (await readFile(recordFile, 'utf8'))
@@ -1221,7 +1225,7 @@ test(
       .filter((line) => line.includes('"operation":"reply"')).length
     const second = createHost()
     hosts.push(second)
-    await apply(second.ctx, pluginConfig(path.join(root, 'workspace'), employees))
+    await apply(second.ctx, config)
     await new Promise((resolve) => setTimeout(resolve, 150))
     const afterRestart = (await readFile(recordFile, 'utf8'))
       .split('\n')

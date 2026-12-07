@@ -13,7 +13,10 @@
     "./a2ui": {
       "types": "./lib/a2ui.d.ts",
       "import": "./lib/a2ui.js"
-    }
+    },
+    "./client": "./assets/settings-client.js",
+    "./locale/*.json": "./assets/locale/*.json",
+    "./icon": "./assets/icon.svg"
   },
   "bin": {
     "dsh-dingtalk": "lib/bin.js"
@@ -95,6 +98,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-locale"
+      ]
     }
   }
 }
