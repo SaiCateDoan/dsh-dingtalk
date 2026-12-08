@@ -23,6 +23,8 @@ This branch builds on upstream [`DingTalk-Real-AI/dsh-dingtalk`](https://github.
 
 See the [digital employee channel documentation](docs/digital-employees.md) (Chinese) for access, fail-closed boundaries and joint acceptance requirements.
 
+This repository is a showcase branch: the `Publish to NPM` release workflow is removed, so nothing is published to npm. The package name keeps the upstream scope for parity; treat the code as reference material or as a starting point for your own fork.
+
 ## AI Native setup (recommended)
 
 An AI agent can inspect the setup plan, execute explicitly approved non-secret steps, and resume from a checkpoint. QR URLs, Client Secrets, and plaintext `/bind` codes are excluded from machine JSON and checkpoints and are assigned to a separate terminal handoff that you operate yourself.

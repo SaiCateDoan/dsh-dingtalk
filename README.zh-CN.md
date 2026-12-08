@@ -21,6 +21,8 @@
 
 数字员工的接入、fail-closed 边界与联合验收要求见[数字员工 Channel 文档](docs/digital-employees.md)。
 
+本仓库是展示分支：`Publish to NPM` release workflow 已移除，不会向 npm 发布；包名仍沿用上游 scope，仅供阅读或作为自建分支的起点。
+
 ## 钉钉管理台（DSH Web）
 
 在 DSH 左栏打开与「插件」「自动化任务」同级的 **钉钉**。选择已登录的 DWS 账号，或发起设备授权并在钉钉登录页完成授权；凭据仍由宿主机的 DWS 保存，管理台不会显示 Token 或 AppSecret。

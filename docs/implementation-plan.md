@@ -22,9 +22,6 @@
 ## 发布边界
 
 - Pull Request 与 `main` 自动执行 CI。
-- 仓库只允许 squash merge；符合 Conventional Commits 的 PR 标题成为 `main` 上的提交标题，并作为 semantic-release 的版本计算输入。
-- NPM 发布只允许在 `main` 上手动触发。
-- 现有同名 NPM 包版本不可重置；组织仓库首次正式发布固定为 `0.5.0`，后续由 Conventional Commits 和 semantic-release 计算 SemVer。
-- 发布使用 NPM Trusted Publisher OIDC，不保存长期发布 Token，并为公开包自动生成 provenance。
-- `latest` 指向最新正式版本；`beta` 仅在未来确有预览版本时使用。
-- 发布后必须读回 NPM 版本、dist-tags、provenance、Git tag、GitHub Release 和公开 CLI 行为。
+- 仓库只允许 squash merge；符合 Conventional Commits 的 PR 标题成为 `main` 上的提交标题。
+- 本仓库是展示分支，已移除 NPM 发布自动化：没有 release workflow、`release.config.mjs`、`scripts/verify-release.mjs` 及其测试，也不依赖 semantic-release。
+- 包名与 `publishConfig` 仍保留上游取值以保持一致；如需自行发布，请先改包名与 scope 归属，再另行配置 Trusted Publisher。
