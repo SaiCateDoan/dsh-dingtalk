@@ -21,7 +21,7 @@
 
 数字员工的接入、fail-closed 边界与联合验收要求见[数字员工 Channel 文档](docs/digital-employees.md)。
 
-本仓库是展示分支：`Publish to NPM` release workflow 已移除，不会向 npm 发布；包名仍沿用上游 scope，仅供阅读或作为自建分支的起点。
+本仓库是纯展示分支：不启用 GitHub Actions（没有 CI 或 release workflow），也不会向 npm 发布；包名仍沿用上游 scope，仅供阅读或作为自建分支的起点。需要验证改动时在本地运行 `pnpm run ci`。
 
 ## 钉钉管理台（DSH Web）
 

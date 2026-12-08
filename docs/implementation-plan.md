@@ -21,7 +21,7 @@
 
 ## 发布边界
 
-- Pull Request 与 `main` 自动执行 CI。
+- 本仓库不启用 GitHub Actions：PR 与 `main` 不自动构建，改动在本地运行 `pnpm run ci` 验证。
 - 仓库只允许 squash merge；符合 Conventional Commits 的 PR 标题成为 `main` 上的提交标题。
 - 本仓库是展示分支，已移除 NPM 发布自动化：没有 release workflow、`release.config.mjs`、`scripts/verify-release.mjs` 及其测试，也不依赖 semantic-release。
 - 包名与 `publishConfig` 仍保留上游取值以保持一致；如需自行发布，请先改包名与 scope 归属，再另行配置 Trusted Publisher。

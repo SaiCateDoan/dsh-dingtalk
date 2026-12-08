@@ -23,7 +23,7 @@ This branch builds on upstream [`DingTalk-Real-AI/dsh-dingtalk`](https://github.
 
 See the [digital employee channel documentation](docs/digital-employees.md) (Chinese) for access, fail-closed boundaries and joint acceptance requirements.
 
-This repository is a showcase branch: the `Publish to NPM` release workflow is removed, so nothing is published to npm. The package name keeps the upstream scope for parity; treat the code as reference material or as a starting point for your own fork.
+This repository is a showcase branch: GitHub Actions is disabled, so there is no CI or release workflow and nothing is published to npm. The package name keeps the upstream scope for parity; treat the code as reference material or as a starting point for your own fork, and run `pnpm run ci` locally to verify changes.
 
 ## AI Native setup (recommended)
 
