@@ -244,6 +244,31 @@ test('Host registration uses owner-authenticated Connection seat; a route can re
   assert.equal((await result.json()).values.debug, true)
 })
 
+test('employee plugin reads distinguish an older Host from an empty catalog and an invalid save', async () => {
+  const source = await readFile(new URL('../assets/settings-client.js', import.meta.url), 'utf8')
+  const start = source.indexOf('    async function consoleRequest(')
+  const end = source.indexOf('    // Per-tab memory only.', start)
+  assert.ok(start >= 0 && end > start)
+  let response
+  const request = runInNewContext(`${source.slice(start, end)}\nconsoleRequest`, {
+    URL,
+    document: { baseURI: 'http://localhost/' },
+    fetch: async () => response,
+  })
+  const load = () => request('dws/employee', undefined, { action: 'listPlugins' })
+  for (const status of [400, 404]) {
+    response = Response.json({ error: 'invalid' }, { status })
+    await assert.rejects(load(), { message: 'unavailable' })
+  }
+  response = Response.json({ error: 'invalid' }, { status: 400 })
+  await assert.rejects(request('dws/employee', undefined, { action: 'setPlugins' }), { message: 'invalid' })
+  response = Response.json({ error: 'not_bound' }, { status: 409 })
+  await assert.rejects(load(), { message: 'not_bound' })
+  const empty = { agentUuid: 'fixture', plugins: [], version: 'a'.repeat(64) }
+  response = Response.json(empty)
+  assert.deepEqual(await load(), empty)
+})
+
 test('packaged web factory registers a localized Settings section without Client runtime imports', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const web = pkg.dsh.client

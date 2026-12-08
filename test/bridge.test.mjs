@@ -75,6 +75,10 @@ test('Bridge 创建并持久化会话、注入消息且等待渲染完成', asyn
   const settled = new Promise((resolve) => {
     settle = resolve
   })
+  let release
+  const cleanup = new Promise((resolve) => {
+    release = resolve
+  })
   let createdSessionId
   const agent = { id: '', followup: (message) => followups.push(message) }
   const agents = {
@@ -100,7 +104,7 @@ test('Bridge 创建并持久化会话、注入消息且等待渲染完成', asyn
       workspaceOverrides: { get: () => undefined },
       modelSelection: () => ({ provider: 'test', model: 'latest' }),
       compose: async () => ({}),
-      onAgentMessage: () => {},
+      onAgentMessage: () => () => cleanup,
     },
   )
   const message = {
@@ -125,6 +129,9 @@ test('Bridge 创建并持久化会话、注入消息且等待渲染完成', asyn
   assert.deepEqual(followups[0].content, [{ type: 'text', text: '你好' }])
 
   settle()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(completed, false)
+  release()
   await processing
   assert.equal(completed, true)
 })

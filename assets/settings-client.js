@@ -530,6 +530,25 @@ window.__ModuleLoader__.load({
         resumeConnection: 'Resume DSH connection',
         restartConnection: 'Restart DSH connection',
         confirmRestart: 'Restart the DSH connection for {employee} in {profile}?',
+        plugins: 'DSH plugins',
+        pluginsNote:
+          'Only agent-scoped plugins designated by the administrator can be selected; host-wide plugins are not managed here. Changes apply to this employee’s next task.',
+        noPlugins:
+          'No administrator-enabled employee plugins are available on this DSH host. If you expected a plugin, contact your DSH administrator.',
+        reloadPlugins: 'Reload plugins',
+        confirmReloadPlugins: 'Discard your unsaved plugin changes and reload the saved selection?',
+        savePlugins: 'Save plugins',
+        confirmPlugins: 'Save the selected DSH plugins for “{employee}” in “{profile}”?',
+        pluginsSaving: 'Saving plugin selection…',
+        pluginsSaved: 'Plugin selection saved.',
+        pluginsUnsaved: 'Unsaved changes.',
+        pluginsChanged: 'The DSH binding or plugin selection changed. Reload plugins to review the current selection.',
+        pluginsLoadFailed: 'Could not load DSH plugins for this employee. Reload plugins to try again.',
+        pluginsInvalid: 'The selected plugins are no longer valid. Reload plugins to review the available options.',
+        pluginsSaveFailed: 'Could not save the plugin selection. Reload plugins to check the current selection.',
+        pluginsUnavailable:
+          'The running DSH host does not support employee plugin management yet. After updating the connector, restart DSH Web and refresh this page.',
+        pluginsOutcomeUnknown: 'The changes may have been saved. Reload plugins to check the current selection.',
         restartingResult: 'Restart requested. Check the connection status below.',
         registeredState: 'Registered but not active. If the DSH host needs a reload, reload it, then refresh details.',
         transitionState: 'Connection is changing state',
@@ -646,6 +665,22 @@ window.__ModuleLoader__.load({
         resumeConnection: '恢复 DSH 连接',
         restartConnection: '重启 DSH 连接',
         confirmRestart: '要重启「{profile}」中「{employee}」的 DSH 连接吗？',
+        plugins: 'DSH 插件',
+        pluginsNote: '仅可选择管理员指定的 Agent 级插件，此处不管理宿主级插件。更改将在此员工下次任务时生效。',
+        noPlugins: '此 DSH 主机暂无管理员启用的员工插件。如需使用某个插件，请联系 DSH 管理员。',
+        reloadPlugins: '重新加载插件',
+        confirmReloadPlugins: '放弃未保存的插件更改并重新加载已保存的选择吗？',
+        savePlugins: '保存插件',
+        confirmPlugins: '保存为「{profile}」中「{employee}」选择的 DSH 插件吗？',
+        pluginsSaving: '正在保存插件选择…',
+        pluginsSaved: '插件选择已保存。',
+        pluginsUnsaved: '有未保存的更改。',
+        pluginsChanged: 'DSH 绑定或插件选择已变更。请重新加载插件并查看当前选择。',
+        pluginsLoadFailed: '无法加载此员工的 DSH 插件，请重新加载后重试。',
+        pluginsInvalid: '所选插件已不可用，请重新加载并查看可选插件。',
+        pluginsSaveFailed: '未能保存插件选择，请重新加载并检查当前选择。',
+        pluginsUnavailable: '当前运行的 DSH 尚不支持员工插件管理。更新钉钉连接器后，请重启 DSH Web 并刷新页面。',
+        pluginsOutcomeUnknown: '更改可能已保存，请重新加载并检查当前选择。',
         restartingResult: '已提交重启请求，请查看下方连接状态。',
         registeredState: '已登记但尚未激活。如需重载 DSH 宿主，重载后请刷新详情。',
         transitionState: '连接正在切换状态',
@@ -701,6 +736,9 @@ window.__ModuleLoader__.load({
       .dsh-dingtalk-console button:disabled { opacity: .5; cursor: default; }
       .dsh-dingtalk-console label { display: grid; gap: 4px; justify-items: start; }
       .dsh-dingtalk-console label :is(input,textarea) { inline-size: min(100%, 34rem); }
+      .dsh-dingtalk-console .ddc-plugin { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+      .dsh-dingtalk-console .ddc-plugin input { flex: none; inline-size: auto; min-block-size: 0; margin: 3px 0 0; }
+      .dsh-dingtalk-console .ddc-plugin-meta { display: block; color: var(--dsw-alias-label-secondary); font-size: 12px; }
       .dsh-dingtalk-console textarea { resize: vertical; }
       .dsh-dingtalk-console fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
       .dsh-dingtalk-console fieldset legend { padding: 0; margin-block-end: 6px; }
@@ -733,6 +771,7 @@ window.__ModuleLoader__.load({
       'failed',
       'profile_not_found',
       'outcome_unknown',
+      'plugins_changed',
       'busy',
       'not_bound',
       'forbidden',
@@ -740,6 +779,7 @@ window.__ModuleLoader__.load({
     const errorKey = (error) => (consoleErrors.has(error?.message) ? error.message : 'failed')
 
     async function consoleRequest(path, signal, payload) {
+      const unverified = path === 'dws/employee' && payload?.action === 'setPlugins' ? 'outcome_unknown' : 'failed'
       const response = await fetch(new URL('api/dsh-dingtalk/' + path, document.baseURI), {
         signal,
         credentials: 'same-origin',
@@ -751,11 +791,22 @@ window.__ModuleLoader__.load({
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify(payload),
             }),
+      }).catch(() => {
+        throw new Error(unverified)
       })
       if (response.status === 401 || response.status === 403) throw new Error('forbidden')
       const body = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(body?.error || (response.status === 404 ? 'unavailable' : 'failed'))
-      if (body === null) throw new Error('failed')
+      if (!response.ok) {
+        // Older Host code uses the same route but rejects the valid listPlugins action as unknown.
+        if (
+          path === 'dws/employee' &&
+          payload?.action === 'listPlugins' &&
+          (response.status === 404 || (response.status === 400 && body?.error === 'invalid'))
+        )
+          throw new Error('unavailable')
+        throw new Error(body?.error || (response.status === 404 ? 'unavailable' : unverified))
+      }
+      if (body === null) throw new Error(unverified)
       return body
     }
 
@@ -1153,6 +1204,196 @@ window.__ModuleLoader__.load({
       )
     }
 
+    async function employeePluginRequest(signal, action, profile, agentUuid, options) {
+      const response = await consoleRequest('dws/employee', signal, { action, profile, agentUuid, ...options })
+      if (
+        response?.agentUuid !== agentUuid ||
+        typeof response.version !== 'string' ||
+        !/^[a-f0-9]{64}(?![\s\S])/.test(response.version) ||
+        !Array.isArray(response.plugins) ||
+        !response.plugins.every(
+          (plugin) =>
+            typeof plugin?.id === 'string' &&
+            typeof plugin.enabled === 'boolean' &&
+            (plugin.name == null || typeof plugin.name === 'string') &&
+            (plugin.description == null || typeof plugin.description === 'string'),
+        ) ||
+        new Set(response.plugins.map((plugin) => plugin.id)).size !== response.plugins.length
+      )
+        throw new Error(action === 'setPlugins' ? 'outcome_unknown' : 'failed')
+      return response
+    }
+
+    function EmployeePlugins({ t, profile, employee, busy, detailPending, run, onUnbound }) {
+      const agentUuid = employee.agentUuid
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [draft, setDraft] = React.useState(new Set())
+      const [revision, setRevision] = React.useState(0)
+      const [issue, setIssue] = React.useState('')
+      const [saved, setSaved] = React.useState(false)
+      const [confirming, setConfirming] = React.useState(null)
+      const [saving, setSaving] = React.useState(false)
+      const accept = (next) => {
+        setSnapshot(next)
+        setDraft(new Set(next.plugins.filter((plugin) => plugin.enabled).map((plugin) => plugin.id)))
+      }
+      React.useEffect(() => {
+        const controller = new AbortController()
+        employeePluginRequest(controller.signal, 'listPlugins', profile, agentUuid).then(
+          (next) => {
+            if (!controller.signal.aborted) accept(next)
+          },
+          (error) => {
+            if (controller.signal.aborted) return
+            const key = errorKey(error)
+            if (key === 'not_bound') onUnbound(agentUuid)
+            setIssue(key === 'failed' || key === 'invalid' ? 'pluginsLoadFailed' : key)
+          },
+        )
+        return () => controller.abort()
+      }, [profile, agentUuid, revision, onUnbound])
+
+      const reload = () => {
+        setSnapshot(null)
+        setSaved(false)
+        setIssue('')
+        setRevision((value) => value + 1)
+      }
+      const toggle = (id, checked) => {
+        setDraft((before) => {
+          const next = new Set(before)
+          if (checked) next.add(id)
+          else next.delete(id)
+          return next
+        })
+        setSaved(false)
+      }
+      const changed = snapshot?.plugins.some((plugin) => plugin.enabled !== draft.has(plugin.id))
+      const loading = !snapshot && !issue
+      const requiresReload = [
+        'outcome_unknown',
+        'forbidden',
+        'invalid',
+        'failed',
+        'unavailable',
+        'plugins_changed',
+      ].includes(issue)
+      const issueLabel =
+        {
+          invalid: 'pluginsInvalid',
+          plugins_changed: 'pluginsChanged',
+          failed: 'pluginsSaveFailed',
+          unavailable: 'pluginsUnavailable',
+          outcome_unknown: 'pluginsOutcomeUnknown',
+        }[issue] ?? issue
+      const disabled = busy || detailPending
+      const save = () => {
+        setConfirming(null)
+        if (!changed || disabled || requiresReload) return
+        const pluginIds = snapshot.plugins.filter((plugin) => draft.has(plugin.id)).map((plugin) => plugin.id)
+        void run(
+          async (signal) => {
+            setSaving(true)
+            setIssue('')
+            try {
+              const next = await employeePluginRequest(signal, 'setPlugins', profile, agentUuid, {
+                pluginIds,
+                version: snapshot.version,
+                confirm: true,
+              })
+              if (!signal.aborted) {
+                accept(next)
+                setSaved(true)
+              }
+            } finally {
+              if (!signal.aborted) setSaving(false)
+            }
+          },
+          (key) => {
+            if (key === 'not_bound') onUnbound(agentUuid)
+            setIssue(key)
+          },
+        )
+      }
+      if (issue === 'not_bound') return null
+      return h(
+        'form',
+        {
+          className: 'ddc-stack ddc-inline-detail',
+          onSubmit: (event) => {
+            event.preventDefault()
+            if (changed && !disabled && !requiresReload) setConfirming('save')
+          },
+        },
+        h(
+          'fieldset',
+          { className: 'ddc-stack', disabled, 'aria-busy': loading || saving },
+          h('legend', null, h('h3', null, t('plugins'))),
+          h('p', null, t('pluginsNote')),
+          snapshot?.plugins.length === 0 && h('p', null, t('noPlugins')),
+          !requiresReload &&
+            snapshot?.plugins.map((plugin) =>
+              h(
+                'label',
+                { key: plugin.id, className: 'ddc-plugin' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: draft.has(plugin.id),
+                  onChange: (event) => toggle(plugin.id, event.target.checked),
+                }),
+                h(
+                  'span',
+                  null,
+                  plugin.name || h('code', null, plugin.id),
+                  plugin.name && plugin.name !== plugin.id && h('code', { className: 'ddc-plugin-meta' }, plugin.id),
+                  plugin.description && h('span', { className: 'ddc-plugin-meta' }, plugin.description),
+                ),
+              ),
+            ),
+          h(
+            'div',
+            { className: 'ddc-row' },
+            !!snapshot?.plugins.length &&
+              !requiresReload &&
+              h('button', { type: 'submit', disabled: !changed }, t('savePlugins')),
+            h(
+              'button',
+              {
+                type: 'button',
+                onClick: () => (changed ? setConfirming('reload') : reload()),
+                disabled: loading,
+              },
+              t('reloadPlugins'),
+            ),
+            !busy && changed && !issue && h('p', null, t('pluginsUnsaved')),
+          ),
+        ),
+        h(
+          'p',
+          { role: 'status' },
+          saving ? t('pluginsSaving') : loading ? t('loading') : saved ? t('pluginsSaved') : null,
+        ),
+        issue && h('p', { role: 'alert' }, t(issueLabel)),
+        confirming &&
+          h(ConfirmDialog, {
+            t,
+            title: t(confirming === 'reload' ? 'reloadPlugins' : 'savePlugins'),
+            text:
+              confirming === 'reload'
+                ? t('confirmReloadPlugins')
+                : t('confirmPlugins', { employee: employeeName(employee), profile }),
+            onCancel: () => setConfirming(null),
+            onConfirm:
+              confirming === 'reload'
+                ? () => {
+                    setConfirming(null)
+                    if (!disabled) reload()
+                  }
+                : save,
+          }),
+      )
+    }
+
     function EmployeePanel({ t, profile, refreshKey }) {
       const [page, setPage] = React.useState(1)
       const [revision, setRevision] = React.useState(0)
@@ -1415,6 +1656,10 @@ window.__ModuleLoader__.load({
         if (selectedId !== employee.agentUuid) setSelected(employee)
       }
       const state = connection?.agentUuid === selectedId ? connection?.status : undefined
+      const bound = connection?.agentUuid === selectedId && connection?.bindingState === 'bound' && state !== 'unbound'
+      const clearUnverifiedBinding = React.useCallback((agentUuid) => {
+        setConnection((previous) => (previous?.agentUuid === agentUuid ? null : previous))
+      }, [])
       const transitioning = ['starting', 'stopping'].includes(state)
       const registered = connection?.restartRequired === true || state === 'registered'
       const degraded =
@@ -1531,6 +1776,17 @@ window.__ModuleLoader__.load({
           h('p', { role: 'status' }, statusLine),
           !detailPending && state === 'unbound' && !published && h('p', null, t('publishFirst')),
           connection?.at && h('p', null, refreshLabel(t, connection.at)),
+          bound &&
+            h(EmployeePlugins, {
+              key: selectedId,
+              t,
+              profile,
+              employee: selected,
+              busy,
+              detailPending,
+              run,
+              onUnbound: clearUnverifiedBinding,
+            }),
         )
       return h(
         'section',

@@ -20,6 +20,31 @@ dsh-dingtalk digital-employee register --stdin --json
 
 注册文档固定为 `schemaVersion: 1`，包含 `agentUuid`、展示名、精确 `corpId:userId` Profile、当前用户的 `operatorOpenDingTalkId`、`protocolVersion: 1` 和可选 `bindingRevision`（旧绑定默认为 0）。注册是加锁、原子、幂等的，只更新目标员工；任何 Token、AuthCode、Secret、可执行路径或未知字段都会被拒绝。
 
+## 按员工分配 DSH 插件
+
+在 DSH Web 左栏的「钉钉 → 数字员工」选择一个已绑定到本机 DSH 的员工，找到「插件管理」，勾选并保存。未绑定的员工不显示这个入口。每个员工默认不启用任何可选插件，也可以保存空选择来取消全部分配。保存后从下一条聊天任务生效，包括已有会话；不打断正在执行的任务，不需要重启。分配随当前绑定版本保存；重新绑定产生新版本时需重新分配。
+
+这里管理的是**员工专用 Agent 能力**，不是 DSH 全局插件开关。管理员先安装可信的 DSH 能力包；包的 Host 入口只注册能力声明，工具、提示词等能力由 Agent 插件在任务开始时挂载、结束后卸载。没有安装这类能力包时，管理区会显示空列表。原有 Agent 预设、Host 插件、普通机器人和仅允许发送通知的业务事件不受该设置影响。不要把仅供某些员工使用的能力同时注册在 Host 或通用预设里。此机制不是对第三方插件代码的安全沙箱。
+
+能力包可按下面的方式声明一个可分配插件。在包的 `cordis.patch.yml` 中安装此 Host 入口，`agent.js` 实现通常的 Cordis Agent 插件（例如使用 `ctx.tools.register` 注册工具；异步初始化需要由 `apply` 等待完成）。注册 ID 应稳定、唯一，采用小写字母、数字和连字符，例如 `expense-review`。
+
+```js
+import * as expenseReview from './agent.js'
+
+export const inject = ['dingtalkEmployeePlugins']
+
+export function apply(ctx) {
+  ctx.effect(() =>
+    ctx.dingtalkEmployeePlugins.register({
+      id: 'expense-review',
+      name: '报销审核',
+      description: '提供报销单核验和审批建议。',
+      plugin: expenseReview,
+    }),
+  )
+}
+```
+
 ## 员工级生命周期
 
 DWS 是 binding 与运行期望的权威。用户使用 `dws dingtalk-tag connect status/list/stop/restart/unbind/rebind`；DSH 负责实际运行和释放，不管理 DWS Token。

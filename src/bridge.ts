@@ -46,7 +46,11 @@ export interface BridgeOptions {
   /** Default agent-preset composition (tools); empty when the deployment has no roster. */
   compose(): Promise<{ agentPreset?: string; setup?: AgentSetup }>
   /** Refresh transport context for tools that wait on channel input. */
-  onAgentMessage(agent: HostAgent, msg: InboundMessage, cwd: string): void | (() => void) | Promise<void | (() => void)>
+  onAgentMessage(
+    agent: HostAgent,
+    msg: InboundMessage,
+    cwd: string,
+  ): void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>
   /** Resolve one inbound picture into a stored attachment block; null = degrade to text note. */
   resolveImage?(downloadCode: string, scopeKey: string): Promise<ImageBlock | null>
   /** 文件落盘到当前会话 cwd 后，以明确的文本引用交给宿主。 */
@@ -119,7 +123,7 @@ export class Bridge {
       await settled
       return agent.id
     } finally {
-      cleanup?.()
+      await cleanup?.()
     }
   }
 

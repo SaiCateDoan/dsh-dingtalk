@@ -42,6 +42,8 @@ import { modelAcceptsImages } from './image-mode.js'
 import { exactPackageSpec } from './package-info.js'
 import { resolveStateDir } from './paths.js'
 import { EmployeeRuntimeRegistry, type EmployeeRuntime } from './digital-employee-lifecycle.js'
+import { DIGITAL_EMPLOYEE_PLUGIN_SERVICE, DigitalEmployeePlugins } from './digital-employee-plugins.js'
+export type { DigitalEmployeePlugin, DigitalEmployeePluginRegistry } from './digital-employee-plugins.js'
 import { serveEmployeeControl } from './digital-employee-control.js'
 import { EmployeeLease } from './digital-employee-lease.js'
 import { cardTarget } from './targets.js'
@@ -81,6 +83,8 @@ function employeeTaskFailureCode(error: unknown): string {
     case 'employee_session_history_unverified':
     case 'employee_session_binding_changed':
     case 'employee_session_continuation_failed':
+    case 'employee_plugin_unavailable':
+    case 'employee_plugin_cleanup_failed':
       return code
     default:
       return 'employee_task_failed'
@@ -90,7 +94,11 @@ function employeeTaskFailureCode(error: unknown): string {
 export async function apply(ctx: Context, config: Config): Promise<void> {
   registerDingTalkSettings(ctx, config)
   registerDwsConsoleLogin(ctx)
-  registerDwsConsole(ctx)
+  const employeePlugins = new DigitalEmployeePlugins(resolveStateDir())
+  if (typeof ctx.provide === 'function') {
+    ctx.provide(DIGITAL_EMPLOYEE_PLUGIN_SERVICE, { register: (plugin) => employeePlugins.register(plugin) })
+  }
+  registerDwsConsole(ctx, employeePlugins)
   const log = (line: string) => console.log(`[dsh-dingtalk ${new Date().toTimeString().slice(0, 8)}] ${line}`)
 
   const credentialProvider = (ctx as any).credentials as
@@ -117,7 +125,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const cwd = config.workspace || path.join(os.homedir(), 'dsh-dingtalk-workspace')
   fs.mkdirSync(cwd, { recursive: true })
   const employees = new EmployeeRuntimeRegistry((employee, instanceId) =>
-    startDigitalEmployee(ctx, config, employee, cwd, instanceId),
+    startDigitalEmployee(ctx, config, employee, cwd, instanceId, employeePlugins),
   )
   let controlReady = false
   try {
@@ -201,6 +209,7 @@ async function startDigitalEmployee(
   employee: DigitalEmployeeConfig,
   cwd: string,
   runtimeInstanceId: string,
+  employeePlugins: DigitalEmployeePlugins,
 ): Promise<EmployeeRuntime> {
   const log = (line: string) =>
     console.log(`[dsh-dingtalk:de:${employee.agentUuid} ${new Date().toTimeString().slice(0, 8)}] ${line}`)
@@ -454,7 +463,22 @@ async function startDigitalEmployee(
         })
       }
       void workspace.attach(agent.id, sessionCwd)
-      if (event) return output.bind(agent, { event })
+      if (event) {
+        const releasePlugins = await employeePlugins.mount(employee, agent.ctx)
+        try {
+          const unbind = output.bind(agent, { event })
+          return async () => {
+            try {
+              unbind()
+            } finally {
+              await releasePlugins()
+            }
+          }
+        } catch (error) {
+          await releasePlugins()
+          throw error
+        }
+      }
     },
     compose: async () => {
       const presets = (ctx as any).get?.('agentPresets') as HostAgentPresets | undefined

@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { delimiter, isAbsolute, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { digitalEmployeePluginId, type DigitalEmployeePluginSettings } from './digital-employee-plugins.js'
 
 const base = '/api/dsh-dingtalk/dws'
 export const dwsStatusPath = `${base}/status`
@@ -19,9 +21,29 @@ const sensitiveText =
 
 type RecordValue = Record<string, unknown>
 type Runner = (args: readonly string[], signal: AbortSignal) => Promise<unknown>
-type Action = 'list' | 'audience' | 'create' | 'visibility' | 'publish' | 'connect' | 'status' | 'stop' | 'restart'
-const isMutation = (action: Action) => action !== 'list' && action !== 'audience' && action !== 'status'
-type Plan = { action: Action; profile: string; agentUuid?: string; args: string[]; pageSize?: number }
+type Action =
+  | 'list'
+  | 'audience'
+  | 'create'
+  | 'visibility'
+  | 'publish'
+  | 'connect'
+  | 'status'
+  | 'stop'
+  | 'restart'
+  | 'listPlugins'
+  | 'setPlugins'
+const isMutation = (action: Action) =>
+  action !== 'list' && action !== 'audience' && action !== 'status' && action !== 'listPlugins'
+type Plan = {
+  action: Action
+  profile: string
+  agentUuid?: string
+  args: string[]
+  pageSize?: number
+  pluginIds?: string[]
+  version?: string
+}
 type Account = { profile: string; corpName?: string; userName?: string; current?: boolean }
 
 type ErrorCode =
@@ -32,6 +54,7 @@ type ErrorCode =
   | 'profile_not_found'
   | 'busy'
   | 'not_bound'
+  | 'plugins_changed'
   | 'outcome_unknown'
 class Refusal extends Error {
   constructor(
@@ -159,6 +182,24 @@ function plan(input: unknown): Plan {
       if (users.length) args.push(`--user-ids=${users.join(',')}`)
       if (departments.length) args.push(`--dept-ids=${departments.join(',')}`)
       return { ...result, action, agentUuid }
+    }
+    case 'listPlugins':
+    case 'setPlugins': {
+      const mutation = action === 'setPlugins'
+      exactKeys(row, [...common, 'agentUuid', ...(mutation ? ['pluginIds', 'confirm', 'version'] : [])])
+      if (!id(row.agentUuid)) throw invalid()
+      if (!mutation) return { ...result, action, agentUuid: row.agentUuid }
+      confirm(row.confirm)
+      const ids = row.pluginIds
+      if (
+        !Array.isArray(ids) ||
+        ids.length > 100 ||
+        !ids.every(digitalEmployeePluginId) ||
+        new Set(ids).size !== ids.length
+      )
+        throw invalid()
+      if (typeof row.version !== 'string' || !/^[a-f0-9]{64}(?![\s\S])/.test(row.version)) throw invalid()
+      return { ...result, action, agentUuid: row.agentUuid, pluginIds: ids, version: row.version }
     }
     case 'audience':
     case 'publish':
@@ -356,14 +397,14 @@ function employeeList(raw: RecordValue, pageSize: number) {
   return { employees, hasMore: typeof page?.hasMore === 'boolean' ? page.hasMore : items.length === pageSize }
 }
 
-async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal): Promise<boolean> {
+async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal) {
   // DWS status/stop/restart select by UUID in the local binding store, not by the supervisor profile.
   // Before allowing them, require exactly one matching local DSH binding in the selected organization.
   const row = resultRecord(await run(['dingtalk-tag', 'connect', 'list', `--profile=${plan.profile}`], signal))
   const items = record(row.data)?.items
   if (row.ok !== true || !Array.isArray(items)) throw failed()
   const matching = items.map(record).filter((item) => item?.agentUuid === plan.agentUuid)
-  if (matching.length === 0 && plan.action === 'status') return false
+  if (matching.length === 0 && plan.action === 'status') return undefined
   const binding = matching[0]
   const bindingProfile = binding?.dwsProfile
   if (
@@ -373,7 +414,7 @@ async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal)
     bindingProfile.split(':')[0] !== plan.profile.split(':')[0]
   )
     throw new Refusal('not_bound', 409)
-  if (plan.action === 'stop' || plan.action === 'restart') {
+  if (['stop', 'restart', 'listPlugins', 'setPlugins'].includes(plan.action)) {
     // Local bindings identify the employee account, not the supervisor. For stop, verify
     // ownership against the published employee in the explicitly selected supervisor account.
     const detail = resultRecord(
@@ -399,7 +440,7 @@ async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal)
     )
       throw new Refusal('not_bound', 409)
   }
-  return true
+  return binding
 }
 
 async function employee(run: Runner, plan: Plan, signal: AbortSignal) {
@@ -460,7 +501,11 @@ function projectEmployeeResult(raw: RecordValue, { action, agentUuid, pageSize }
 }
 
 /** Only mount via the owner-authenticated connection fetch registry, never a public web route. */
-export function createDwsConsoleHandler(run: Runner = runDws, lifetime?: AbortSignal) {
+export function createDwsConsoleHandler(
+  run: Runner = runDws,
+  lifetime?: AbortSignal,
+  employeePlugins?: DigitalEmployeePluginSettings,
+) {
   let active = 0
   let writing = false
   return async (request: Request): Promise<Response> => {
@@ -512,6 +557,33 @@ export function createDwsConsoleHandler(run: Runner = runDws, lifetime?: AbortSi
         // Do not queue mutations or automatically repeat writes with an unknown outcome.
         writing = writeHeld = true
       }
+      if (command.action === 'listPlugins' || command.action === 'setPlugins') {
+        await requireAccount(run, command.profile, signal)
+        const row = await requireLocalBinding(run, command, signal)
+        const revision = row?.bindingRevision ?? 0
+        if (
+          !row ||
+          !profile(row.dwsProfile) ||
+          !Number.isSafeInteger(revision) ||
+          Number(revision) < 0 ||
+          (row.bindingState !== undefined && row.bindingState !== 'bound') ||
+          (row.serverBindingState !== undefined && row.serverBindingState !== 'bound')
+        )
+          throw new Refusal('not_bound', 409)
+        if (!employeePlugins) throw new Refusal('unavailable', 503)
+        signal.throwIfAborted()
+        const binding = { agentUuid: command.agentUuid!, dwsProfile: row.dwsProfile, bindingRevision: Number(revision) }
+        const versionOf = (plugins: ReturnType<DigitalEmployeePluginSettings['list']>) =>
+          createHash('sha256')
+            .update(JSON.stringify([binding, row.runtimeBindingId, plugins]))
+            .digest('hex')
+        const catalog = employeePlugins.list(binding)
+        if (command.version !== undefined && command.version !== versionOf(catalog))
+          throw new Refusal('plugins_changed', 409)
+        if (command.pluginIds?.some((id) => !catalog.some((plugin) => plugin.id === id))) throw invalid()
+        const plugins = command.pluginIds ? employeePlugins.set(binding, command.pluginIds) : catalog
+        return json(200, { agentUuid: binding.agentUuid, plugins, version: versionOf(plugins) })
+      }
       return json(200, await employee(run, command, signal))
     } catch (error) {
       const failure = error instanceof Refusal ? error : failed()
@@ -534,14 +606,14 @@ interface Connection {
   }
 }
 
-export function registerDwsConsole(ctx: Context): void {
+export function registerDwsConsole(ctx: Context, employeePlugins?: DigitalEmployeePluginSettings): void {
   const entry = (ctx.fiber as unknown as { entry?: unknown } | undefined)?.entry
   if (!entry) return
   void ctx.inject(['connection'], (consoleCtx) => {
     const { connection } = consoleCtx as unknown as { connection: Connection }
     const lifetime = new AbortController()
     consoleCtx.effect(() => () => lifetime.abort(), 'dingtalk dws console requests')
-    const fetch = createDwsConsoleHandler(undefined, lifetime.signal)
+    const fetch = createDwsConsoleHandler(undefined, lifetime.signal, employeePlugins)
     connection.fetch.register({ path: dwsStatusPath, methods: ['GET'], requestBody: 'buffered', fetch })
     connection.fetch.register({ path: dwsAccountsPath, methods: ['GET'], requestBody: 'buffered', fetch })
     connection.fetch.register({ path: dwsAuthStatusPath, methods: ['POST'], requestBody: 'streaming', fetch })
