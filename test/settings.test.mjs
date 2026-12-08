@@ -269,7 +269,79 @@ test('employee plugin reads distinguish an older Host from an empty catalog and 
   assert.deepEqual(await load(), empty)
 })
 
-test('packaged web factory registers a localized Settings section without Client runtime imports', async () => {
+test('connected employee memory requests preserve scope and reject unverified mutation results', async () => {
+  const source = await readFile(new URL('../assets/settings-client.js', import.meta.url), 'utf8')
+  const requestStart = source.indexOf('    async function consoleRequest(')
+  const requestEnd = source.indexOf('    // Per-tab memory only.', requestStart)
+  const connectedStart = source.indexOf('    const connectedKey =')
+  const connectedEnd = source.indexOf('    function ConnectedEmployeesPage', connectedStart)
+  const memoryStart = source.indexOf('    const memoryRecordLabel =')
+  const memoryEnd = source.indexOf('    function EmployeeMemory', memoryStart)
+  assert.ok(requestStart >= 0 && requestEnd > requestStart)
+  assert.ok(connectedStart >= 0 && connectedEnd > connectedStart)
+  assert.ok(memoryStart >= 0 && memoryEnd > memoryStart)
+  let reply
+  let request
+  const { listConnectedEmployees, employeeMemoryRequest, memoryRecordLabel } = runInNewContext(
+    `${source.slice(requestStart, requestEnd)}\n${source.slice(connectedStart, connectedEnd)}\n${source.slice(memoryStart, memoryEnd)}\n({ listConnectedEmployees, employeeMemoryRequest, memoryRecordLabel })`,
+    {
+      URL,
+      document: { baseURI: 'http://localhost/' },
+      fetch: async (url, init) => {
+        request = { url: url.href, payload: JSON.parse(init.body), cache: init.cache, credentials: init.credentials }
+        if (reply instanceof Error) throw reply
+        return Response.json(reply)
+      },
+    },
+  )
+  const employee = { agentUuid: 'employee-a', profile: 'fixture:supervisor' }
+  reply = { employees: [employee] }
+  assert.deepEqual(await listConnectedEmployees(), [employee])
+  assert.deepEqual(request, {
+    url: 'http://localhost/api/dsh-dingtalk/dws/employee',
+    payload: { action: 'listConnected' },
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
+  reply = { employees: [employee, employee] }
+  await assert.rejects(listConnectedEmployees(), { message: 'failed' })
+
+  const record = { id: 'fact-a', text: 'fixture text', updatedAt: '2026-12-08T00:00:00.000Z' }
+  assert.equal(memoryRecordLabel({ ...record, title: 'Workflow title' }), 'Workflow title')
+  assert.equal(memoryRecordLabel({ ...record, text: '  Line one\nLine two  ' }), 'Line one Line two')
+  assert.equal(memoryRecordLabel({ ...record, text: '写'.repeat(73) }), `${'写'.repeat(72)}…`)
+  const list = () =>
+    employeeMemoryRequest(undefined, employee, 'memory.list', { kind: 'fact', offset: 10, query: 'needle' })
+  reply = { items: [record], total: 11, pageSize: 10, limit: 200 }
+  assert.deepEqual(await list(), reply)
+  assert.deepEqual(request.payload, { ...employee, action: 'memory.list', kind: 'fact', offset: 10, query: 'needle' })
+  reply = { ...reply, limit: 0 }
+  await assert.rejects(list(), { message: 'failed' })
+
+  const save = () =>
+    employeeMemoryRequest(undefined, employee, 'memory.save', { kind: 'fact', id: record.id, text: 'updated' })
+  reply = { ...record, id: 'unexpected-id' }
+  await assert.rejects(save(), { message: 'outcome_unknown' })
+  reply = new Error('Network disconnected')
+  await assert.rejects(save(), { message: 'outcome_unknown' })
+  const remove = () =>
+    employeeMemoryRequest(undefined, employee, 'memory.delete', { kind: 'fact', id: record.id, confirm: true })
+  reply = { deleted: false }
+  assert.deepEqual(await remove(), reply)
+  assert.deepEqual(request.payload, {
+    ...employee,
+    action: 'memory.delete',
+    kind: 'fact',
+    id: record.id,
+    confirm: true,
+  })
+  const configure = () => employeeMemoryRequest(undefined, employee, 'memory.config', { limit: 25, confirm: true })
+  reply = { limit: 25 }
+  assert.deepEqual(await configure(), reply)
+  assert.deepEqual(request.payload, { ...employee, action: 'memory.config', limit: 25, confirm: true })
+})
+
+test('packaged web factory registers separate localized pages and Settings without Client runtime imports', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const web = pkg.dsh.client
   assert.equal(web.platform, 'web')
@@ -314,12 +386,12 @@ test('packaged web factory registers a localized Settings section without Client
       },
       register(options, component) {
         assert.equal(options.name, injecting)
-        entries.set(options.name, options)
+        entries.set(`${options.name}:${options.id ?? options.key}`, { ...options, component })
         assert.equal(typeof component, 'function')
       },
     },
   })
-  const section = entries.get('settings.section')
+  const section = entries.get('settings.section:dsh-dingtalk')
   assert.equal(section.id, 'dsh-dingtalk')
   assert.equal(section.label(), 'DingTalk')
   locale = 'zh'
@@ -328,14 +400,23 @@ test('packaged web factory registers a localized Settings section without Client
     Object.keys(dictionaries.get(section.locale).zh).sort(),
     Object.keys(dictionaries.get(section.locale).en).sort(),
   )
-  const nav = entries.get('sidebar.panellist')
-  const main = entries.get('main')
+  const nav = entries.get('sidebar.panellist:dsh-dingtalk')
+  const main = entries.get('main:dsh-dingtalk')
   assert.equal(nav.id, 'dsh-dingtalk')
   assert.equal(main.key, nav.id)
   assert.equal(nav.locale, main.locale)
   assert.equal(nav.label(), '钉钉')
   locale = 'en'
   assert.equal(nav.label(), 'DingTalk')
+  const connectedId = 'dsh-dingtalk-connected-employees'
+  const connectedNav = entries.get(`sidebar.panellist:${connectedId}`)
+  const connectedMain = entries.get(`main:${connectedId}`)
+  assert.equal(connectedMain.key, connectedNav.id)
+  assert.equal(connectedMain.locale, connectedNav.locale)
+  assert.notEqual(connectedMain.component, main.component)
+  assert.equal(connectedNav.label(), 'Connected employees')
+  locale = 'zh'
+  assert.equal(connectedNav.label(), '已连接的数字员工')
   assert.deepEqual(
     Object.keys(dictionaries.get(main.locale).zh).sort(),
     Object.keys(dictionaries.get(main.locale).en).sort(),

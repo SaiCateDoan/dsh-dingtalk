@@ -536,7 +536,13 @@ function createHost(interact) {
           followup(message) {
             followups.push({ sessionId: options.sessionId, message })
             queueMicrotask(async () => {
-              await interact?.(agent, scoped, (name, request, next) => scope.root.waterfall(agent, name, request, next))
+              const waterfall = (name, request, next) => scope.root.waterfall(agent, name, request, next)
+              const signal = new AbortController().signal
+              await waterfall('agent/pre-step', { agent, turn: 1, step: 1, signal, messages: [message] }, async () => ({
+                kind: 'enter',
+                messages: [message],
+              }))
+              await interact?.(agent, scoped, waterfall, signal)
               emit(
                 'session/event',
                 { id: options.sessionId },
@@ -1202,7 +1208,14 @@ test(
       employee,
       { ...employee, agentUuid: 'employee-runtime-2', dwsProfile: 'corp-runtime:user-runtime-2' },
     ]
-    const first = createHost(async (agent) => {
+    const first = createHost(async (agent, _scoped, waterfall, signal) => {
+      const memory = agent.fixtureTools.get('dingtalk_employee_memory')
+      assert.ok(memory)
+      const exec = { agent, signal }
+      const record = await waterfall('tools/execute', exec, () =>
+        memory.execute({ kind: 'user', action: 'save', text: '用户记忆测试' }, exec),
+      )
+      assert.match(record.item.id, /^dt_[\w-]{43}$/u)
       assert.ok(agent.fixtureTools.has('send_dingtalk_chart'))
       assert.ok(agent.fixtureTools.has('send_dingtalk_card'))
       await agent.fixtureTools
@@ -1228,7 +1241,20 @@ test(
       }
     })
     assert.equal(new Set(first.followups.map((item) => item.sessionId)).size, 2)
-    assert.ok(first.followups.every((item) => item.message.content[0].text.endsWith('只应通过 stdin 回复的正文')))
+    const publicIds = first.followups.map(({ message }) => {
+      const text = message.content[0].text
+      assert.ok(text.endsWith('只应通过 stdin 回复的正文'))
+      assert.ok(!text.includes('allowed-open-id'))
+      assert.match(text, /"nickname":"成员","conversationType":"group"/u)
+      return text.match(/"id":"(dt_[\w-]{43})"/u)?.[1]
+    })
+    assert.ok(publicIds[0])
+    assert.equal(publicIds[0], publicIds[1])
+    const users = JSON.parse(await readFile(path.join(stateDir, 'memory', 'users.json'), 'utf8'))
+    assert.deepEqual(
+      users.items.map(({ id }) => id),
+      [publicIds[0]],
+    )
 
     await first.dispose()
     await new Promise((resolve) => setTimeout(resolve, 50))

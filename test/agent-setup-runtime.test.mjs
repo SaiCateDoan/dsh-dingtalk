@@ -5,6 +5,7 @@ import path from 'node:path'
 import test, { mock } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { Bridge as RealBridge } from '../lib/bridge.js'
+import { DigitalEmployeeIdentities } from '../lib/digital-employee-identity.js'
 import { strictAgentContext } from './helpers/strict-agent-context.mjs'
 
 const bridges = [],
@@ -24,6 +25,7 @@ class RobotStreamSource {
   async stop() {}
 }
 class DwsDigitalEmployeeSource extends RobotStreamSource {
+  identities = new DigitalEmployeeIdentities(this.options.identityStateDir, this.options.employee)
   async prepare() {}
   replySink = { async verifyBinding() {}, async audit() {}, async drain() {} }
   currentStatus() {
@@ -195,19 +197,18 @@ for (const preset of ['success', 'missing', 'resolve-failed']) {
           sessionWebhook: 'https://fixture.invalid/reply',
         }
         const before = followups.length
-        if (digital)
-          await source.options.onMessage({
-            scopeKey,
-            message,
-            event: {
-              eventId: message.msgId,
-              conversationId: scopeKey,
-              conversationType: 'direct',
-              senderOpenDingTalkId: 'fixture-owner',
-              text: 'fixture',
-            },
-          })
-        else await bridges[index].process(message, scopeKey)
+        if (digital) {
+          const event = {
+            eventId: message.msgId,
+            conversationId: scopeKey,
+            conversationType: 'direct',
+            senderOpenDingTalkId: 'fixture-owner',
+            senderName: message.senderNick,
+            text: 'fixture',
+          }
+          const identity = source.identities.accept(event, 'local_allowlist')
+          await source.options.onMessage({ scopeKey, message, event, identity })
+        } else await bridges[index].process(message, scopeKey)
         return followups.slice(before)
       }
       const key = `${channel}-chat`

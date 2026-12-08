@@ -11,6 +11,7 @@ import {
   type DigitalEmployeeBusinessEventFeatures,
   type DigitalEmployeeBusinessEventKind,
 } from './digital-employee-business-events.js'
+import { DigitalEmployeeIdentities } from './digital-employee-identity.js'
 import { atomicPrivateJsonWrite, DigitalEmployeeLedger } from './digital-employee-ledger.js'
 import { DwsDigitalEmployeeReplySink, sanitizedDwsEnvironment } from './digital-employee-reply-sink.js'
 import type { DigitalEmployeeEvent, DigitalEmployeeInbound } from './digital-employee-types.js'
@@ -43,6 +44,8 @@ export interface DigitalEmployeeRuntimeStatus {
 export interface DigitalEmployeeRuntimeOptions {
   employee: DigitalEmployeeConfig
   stateDir: string
+  /** Installation-level directory for the pseudonym key; not an authorization store. */
+  identityStateDir?: string
   dwsCommand?: string
   dwsArgsPrefix?: readonly string[]
   readyTimeoutMs?: number
@@ -136,6 +139,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
   private preparation?: Promise<void>
   private readonly businessSubscriptions: BusinessEventSubscription[] = []
   readonly replySink: DwsDigitalEmployeeReplySink
+  readonly identities: DigitalEmployeeIdentities
 
   constructor(private readonly options: DigitalEmployeeRuntimeOptions) {
     mkdirSync(options.stateDir, { recursive: true, mode: 0o700 })
@@ -148,6 +152,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
       options.onStatus?.({ ...this.status })
       throw new Error('digital_employee_ledger_corrupt')
     }
+    this.identities = new DigitalEmployeeIdentities(options.identityStateDir ?? options.stateDir, options.employee)
     this.replySink = new DwsDigitalEmployeeReplySink({
       employee: options.employee,
       dwsCommand: options.dwsCommand,
@@ -194,6 +199,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
 
   async stop(): Promise<void> {
     this.stopped = true
+    this.identities.stop()
     this.stopHeartbeat()
     const child = this.child
     this.child = undefined
@@ -433,8 +439,8 @@ export class DwsDigitalEmployeeSource implements InboundSource {
     if (event.conversationType === 'group' && this.replySink.requiresGroupMention() && !event.isMention) return
     if (this.ledger.hasEvent(event.eventId) || this.ledger.hasSentMessage(event.messageId)) return
     // 只有启动时验证的受管绑定信任平台投递；其他场景继续使用本地白名单。
-    const allowed =
-      this.replySink.bindingAccessPolicy() === 'platform' || authorizeDigitalEmployeeEvent(this.options.employee, event)
+    const accessPolicy = this.replySink.bindingAccessPolicy()
+    const allowed = accessPolicy === 'platform' || authorizeDigitalEmployeeEvent(this.options.employee, event)
     if (!allowed) {
       await this.replySink.audit({ eventId: event.eventId, operationType: 'access_check', status: 'denied' })
       this.ledger.markEvent(event.eventId)
@@ -446,6 +452,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
     if (this.ledger.hasEvent(event.eventId) || this.ledger.hasSentMessage(event.messageId)) return
     if (this.stopped) return
     if (this.status.state === 'failed') throw new Error('digital_employee_fail_closed')
+    const identity = this.identities.accept(event, accessPolicy)
     this.ledger.markEvent(event.eventId)
     // 旧入站可能等到重连期间才完成；只有新订阅的 ready 行能恢复连接状态。
     this.updateStatus({ lastEventAt: Date.now() })
@@ -454,6 +461,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
         event,
         message: normalizeInbound(event),
         scopeKey: scopeKey(this.options.employee, event),
+        identity,
       }),
     ).catch((error) => this.options.log(`task callback failed (${error instanceof Error ? error.message : 'unknown'})`))
   }

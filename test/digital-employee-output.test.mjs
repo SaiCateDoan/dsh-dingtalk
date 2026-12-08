@@ -3,7 +3,7 @@ import test from 'node:test'
 import { DigitalEmployeeOutput } from '../lib/digital-employee-output.js'
 import { DigitalEmployeeTextRenderer } from '../lib/digital-employee-renderer.js'
 
-function fixture(maxSendAttemptsPerTask) {
+function fixture(maxSendAttemptsPerTask, cardPresets, transport) {
   const tools = new Map()
   const calls = []
   const agent = {
@@ -35,6 +35,8 @@ function fixture(maxSendAttemptsPerTask) {
     dwsProfile: 'corp:employee',
     operator: 'owner',
     maxSendAttemptsPerTask,
+    cardPresets,
+    cardTransport: transport,
   })
   return { output, agent, tools, calls, sink }
 }
@@ -133,6 +135,85 @@ test('limit notice uses the bound supervisor for business tasks and its failure 
       ['private', 'output_limit_notice'],
     ],
   )
+  await output.close()
+})
+
+test('business presets are optional, discoverable and validated before the existing card send boundary', async () => {
+  const definition = {
+    id: 'fixture_brief',
+    title: '测试简报',
+    description: '合成测试数据',
+    schema: { type: 'object' },
+    example: { text: '示例' },
+    render({ text }) {
+      return {
+        summary: '测试简报',
+        messages: [{ version: 'v1.0', createSurface: { components: [{ id: 'root', component: 'Text', text }] } }],
+      }
+    },
+  }
+  let provider
+  const audit = []
+  const sent = []
+  const { output, agent, tools, sink } = fixture(
+    1,
+    () => provider,
+    async (...args) => sent.push(args),
+  )
+  sink.audit = async (entry) => audit.push(entry)
+  const event = {
+    eventId: 'event',
+    conversationType: 'group',
+    conversationId: 'original',
+    senderOpenDingTalkId: 'user',
+  }
+  const exec = { agent, signal: new AbortController().signal }
+  output.bind(agent, { event })()
+  assert.ok(!tools.has('send_dingtalk_business_card'))
+  provider = { version: 1, presets: [definition] }
+  const unbind = output.bind(agent, { event })
+  const tool = tools.get('send_dingtalk_business_card')
+  const help = tools.get('dingtalk_card_help')
+  assert.deepEqual(await help.execute({ topic: 'business' }, exec), {
+    presets: [{ id: definition.id, title: definition.title, description: definition.description }],
+  })
+  assert.deepEqual(
+    (await help.execute({ topic: 'business_preset', preset: definition.id }, exec)).example,
+    definition.example,
+  )
+  await assert.rejects(
+    tool.execute({ preset: definition.id, data: {}, recipient: 'elsewhere' }, exec),
+    /invalid_business_card/,
+  )
+  await assert.rejects(tool.execute({ preset: 'unknown', data: {} }, exec), /unknown_business_card/)
+  await assert.rejects(
+    tool.execute({ preset: definition.id, data: { text: 'https://example.org' } }, exec),
+    /invalid_custom_card/,
+  )
+  assert.deepEqual(audit, [])
+  assert.deepEqual(sent, [])
+  assert.deepEqual(await tool.execute({ preset: definition.id, data: { text: '早上好' } }, exec), {
+    status: 'accepted',
+  })
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent[0][1], {
+    kind: 'conversation',
+    conversationType: 'group',
+    conversationId: 'original',
+    senderOpenDingTalkId: 'user',
+  })
+  assert.match(sent[0][0].initial, /早上好/)
+  assert.deepEqual(
+    audit.filter(({ operationType }) => operationType === 'business_card_tool').map(({ status }) => status),
+    ['started', 'accepted'],
+  )
+  await assert.rejects(tool.execute({ preset: definition.id, data: { text: '重发' } }, exec), /dingtalk_output_limit/)
+  unbind()
+  assert.ok(!tools.has('send_dingtalk_business_card'))
+  const stop = output.bind(agent, { businessEventId: 'biz' })
+  await tools.get('send_dingtalk_business_card').execute({ preset: definition.id, data: { text: '通知' } }, exec)
+  assert.deepEqual(sent[1][1], { kind: 'operator', userId: 'owner' })
+  stop()
   await output.close()
 })
 

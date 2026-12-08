@@ -9,11 +9,13 @@ import {
   listDigitalEmployeeChartPresets,
 } from './digital-employee-chart-presets.js'
 import { buildDigitalEmployeeCustomCard, DIGITAL_EMPLOYEE_CUSTOM_CARD_GUIDE } from './digital-employee-custom-card.js'
+import { digitalEmployeeCardPresets, type DigitalEmployeeCardPresetProvider } from './digital-employee-card-provider.js'
 
 export type EmployeeOutputRoute = { event: DigitalEmployeeEvent } | { businessEventId: string }
 const names = ['send_dingtalk_message', 'send_dingtalk_chart', 'send_dingtalk_card', 'dingtalk_card_help'] as const
-export const DIGITAL_EMPLOYEE_OUTPUT_TOOLS: ReadonlySet<string> = new Set(names)
-type OutputTool = (typeof names)[number]
+const businessCard = 'send_dingtalk_business_card'
+export const DIGITAL_EMPLOYEE_OUTPUT_TOOLS: ReadonlySet<string> = new Set([...names, businessCard])
+type OutputTool = (typeof names)[number] | typeof businessCard
 const titleSchema = { type: 'string', minLength: 1, maxLength: 100 }
 const shape = (properties: Record<string, unknown>, required: string[] = []) => ({
   type: 'object',
@@ -46,10 +48,17 @@ const parameters = {
     },
     ['summary', 'messages'],
   ),
+  [businessCard]: shape(
+    {
+      preset: { type: 'string', description: '企业模板 ID。' },
+      data: { type: 'object', additionalProperties: true, description: '业务字段；按模板帮助返回的 schema 填写。' },
+    },
+    ['preset', 'data'],
+  ),
   dingtalk_card_help: shape(
     {
-      topic: { type: 'string', enum: ['presets', 'preset', 'custom'] },
-      preset: { type: 'string', description: 'Required when topic is preset.' },
+      topic: { type: 'string', enum: ['presets', 'preset', 'custom', 'business', 'business_preset'] },
+      preset: { type: 'string', description: 'Required when topic is preset or business_preset.' },
     },
     ['topic'],
   ),
@@ -60,14 +69,22 @@ const descriptions = {
     '发送 A2UI 图表。用 type 发送简易图，或用 preset 调用 DWS 图表预设。用 dingtalk_card_help 查找预设和数据示例。',
   send_dingtalk_card:
     '发送模型编写的复杂 A2UI 展示卡片。先用 dingtalk_card_help(topic=custom) 获取格式。只支持静态展示，不接受收件人或任意操作。',
-  dingtalk_card_help: '只读：列出已安装的 DWS 图表预设、查询具体预设的数据格式，或查看自定义 A2UI 卡片格式。',
+  [businessCard]:
+    '用企业模板发送卡片。查看 dingtalk_card_help 的 business 和 business_preset 后只填已知事实；必填事实缺失时用 send_dingtalk_message 询问。投递结果不明时不重发或改发。',
+  dingtalk_card_help: '只读：presets/preset 查 DWS 图表，business/business_preset 查企业卡片，custom 查自定义 A2UI。',
 }
 
 export class DigitalEmployeeOutput {
   private readonly installed = new WeakSet<HostAgent>()
   private readonly routes = new Map<
     HostAgent,
-    { route: EmployeeOutputRoute; count: number; uncertain: boolean; tail: Promise<unknown> }
+    {
+      route: EmployeeOutputRoute
+      count: number
+      uncertain: boolean
+      tail: Promise<unknown>
+      disposeBusiness?: () => void
+    }
   >()
   private readonly pending = new Set<Promise<unknown>>()
   private readonly abort = new AbortController()
@@ -78,6 +95,8 @@ export class DigitalEmployeeOutput {
       dwsProfile: string
       operator: string
       maxSendAttemptsPerTask?: number
+      cardPresets?: () => DigitalEmployeeCardPresetProvider | undefined
+      cardTransport?: typeof sendBuiltDigitalEmployeeCard
     },
   ) {}
 
@@ -93,15 +112,38 @@ export class DigitalEmployeeOutput {
       }
       this.installed.add(agent)
     }
-    const active = { route, count: 0, uncertain: false, tail: Promise.resolve() as Promise<unknown> }
+    const previous = this.routes.get(agent)
+    this.routes.delete(agent)
+    previous?.disposeBusiness?.()
+    const disposeBusiness = this.presets().length
+      ? agent.ctx.tools.register(this.definition(agent, businessCard))
+      : undefined
+    const active = { route, count: 0, uncertain: false, tail: Promise.resolve() as Promise<unknown>, disposeBusiness }
     this.routes.set(agent, active)
     return () => {
-      if (this.routes.get(agent) === active) this.routes.delete(agent)
+      if (this.routes.get(agent) !== active) return
+      this.routes.delete(agent)
+      disposeBusiness?.()
     }
   }
 
+  private presets() {
+    return digitalEmployeeCardPresets(this.options.cardPresets?.())
+  }
+
+  private businessPreset(id: unknown) {
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/u.test(id)) throw new Error('invalid_business_card_preset')
+    const presets = this.presets()
+    if (!presets.length) throw new Error('dingtalk_business_card_provider_unavailable')
+    const preset = presets.find((entry) => entry.id === id)
+    if (!preset) throw new Error('unknown_business_card_preset')
+    return preset
+  }
+
   async close(): Promise<void> {
+    const routes = [...this.routes.values()]
     this.routes.clear()
+    for (const route of routes) route.disposeBusiness?.()
     this.abort.abort()
     await Promise.allSettled([...this.pending])
   }
@@ -132,6 +174,14 @@ export class DigitalEmployeeOutput {
           }
           if (raw?.topic === 'preset') return await explainDigitalEmployeeChartPreset(raw.preset, { signal })
           if (raw?.topic === 'custom') return { guide: DIGITAL_EMPLOYEE_CUSTOM_CARD_GUIDE }
+          if (raw?.topic === 'business') {
+            const presets = this.presets().map(({ id, title, description }) => ({ id, title, description }))
+            return presets.length ? { presets } : { presets, hint: '同一 Web profile 中没有启用兼容的企业卡片插件。' }
+          }
+          if (raw?.topic === 'business_preset') {
+            const { id, title, description, schema, example } = this.businessPreset(raw.preset)
+            return { id, title, description, schema, example }
+          }
           throw new Error('invalid_dingtalk_card_help_topic')
         }
         const text = raw?.text
@@ -144,7 +194,13 @@ export class DigitalEmployeeOutput {
         const event = 'event' in route ? route.event : undefined
         const eventId = 'event' in route ? route.event.eventId : route.businessEventId
         const operationType =
-          name === 'send_dingtalk_chart' ? 'chart_tool' : name === 'send_dingtalk_card' ? 'card_tool' : 'message_tool'
+          name === businessCard
+            ? 'business_card_tool'
+            : name === 'send_dingtalk_chart'
+              ? 'chart_tool'
+              : name === 'send_dingtalk_card'
+                ? 'card_tool'
+                : 'message_tool'
         const task = active.tail.then(async () => {
           if (this.routes.get(agent) !== active) throw new Error('dingtalk_output_route_unavailable')
           signal.throwIfAborted()
@@ -152,14 +208,21 @@ export class DigitalEmployeeOutput {
           if (active.count >= limit) throw new Error('dingtalk_output_limit')
           if (active.uncertain) throw new Error('dingtalk_output_previous_delivery_unknown')
           // Validation and offline construction happen before any write boundary. Invalid input can be corrected.
+          if (
+            name === businessCard &&
+            (!raw || Object.keys(raw).length !== 2 || !Object.hasOwn(raw, 'preset') || !Object.hasOwn(raw, 'data'))
+          )
+            throw new Error('invalid_business_card_input')
           const card =
-            name === 'send_dingtalk_card'
-              ? buildDigitalEmployeeCustomCard(args)
-              : name === 'send_dingtalk_chart'
-                ? raw && Object.hasOwn(raw, 'preset')
-                  ? await buildDigitalEmployeePresetChart(args, { signal })
-                  : buildDigitalEmployeeChart(args)
-                : undefined
+            name === businessCard
+              ? buildDigitalEmployeeCustomCard(this.businessPreset(raw?.preset).render(raw?.data))
+              : name === 'send_dingtalk_card'
+                ? buildDigitalEmployeeCustomCard(args)
+                : name === 'send_dingtalk_chart'
+                  ? raw && Object.hasOwn(raw, 'preset')
+                    ? await buildDigitalEmployeePresetChart(args, { signal })
+                    : buildDigitalEmployeeChart(args)
+                  : undefined
           if (this.routes.get(agent) !== active) throw new Error('dingtalk_output_route_unavailable')
           signal.throwIfAborted()
           if (card) await this.options.sink.assertBindingRunning()
@@ -173,7 +236,7 @@ export class DigitalEmployeeOutput {
           let status: 'accepted' | 'delivered'
           try {
             if (card) {
-              await sendBuiltDigitalEmployeeCard(
+              await (this.options.cardTransport ?? sendBuiltDigitalEmployeeCard)(
                 card,
                 event
                   ? {

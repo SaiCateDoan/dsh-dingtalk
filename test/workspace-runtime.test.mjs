@@ -5,6 +5,7 @@ import path from 'node:path'
 import test, { mock } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { Bridge as RealBridge } from '../lib/bridge.js'
+import { DigitalEmployeeIdentities } from '../lib/digital-employee-identity.js'
 import { strictAgentContext } from './helpers/strict-agent-context.mjs'
 
 const sources = []
@@ -17,6 +18,7 @@ class RobotStreamSource {
   async stop() {}
 }
 class DwsDigitalEmployeeSource extends RobotStreamSource {
+  identities = new DigitalEmployeeIdentities(this.options.identityStateDir, this.options.employee)
   async prepare() {}
   replySink = {
     async verifyBinding() {},
@@ -235,18 +237,22 @@ for (const [channel, conversationType] of [
       }
       const before = followups.length
       if (channel === 'robot') await sources[0].options.onMessage(message)
-      else
+      else {
+        const event = {
+          eventId: message.msgId,
+          conversationId,
+          conversationType,
+          senderOpenDingTalkId: sender,
+          senderName: message.senderNick,
+          text,
+        }
         await sources[0].options.onMessage({
           scopeKey: conversationType === 'group' ? `${conversationId}#${sender}` : conversationId,
           message,
-          event: {
-            eventId: message.msgId,
-            conversationId,
-            conversationType,
-            senderOpenDingTalkId: sender,
-            text,
-          },
+          event,
+          identity: sources[0].identities.accept(event, 'local_allowlist'),
         })
+      }
       if (text.startsWith('/')) return
       await flushUntil(() => followups.length > before)
       // 等待实际归属写入；即使归属错误，也应立即进入下方精确断言。

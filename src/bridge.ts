@@ -50,6 +50,7 @@ export interface BridgeOptions {
     agent: HostAgent,
     msg: InboundMessage,
     cwd: string,
+    hostMessageId: string,
   ): void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>
   /** Resolve one inbound picture into a stored attachment block; null = degrade to text note. */
   resolveImage?(downloadCode: string, scopeKey: string): Promise<ImageBlock | null>
@@ -87,7 +88,8 @@ export class Bridge {
     if (this.closed) throw new Error('employee_stopping')
     const cwd = this.opts.workspaceOverrides.get(scopeKey) ?? this.opts.cwd
     const agent = await this.agentFor(scopeKey, cwd)
-    const cleanup = await this.opts.onAgentMessage(agent, msg, cwd)
+    const hostMessageId = randomUUID()
+    const cleanup = await this.opts.onAgentMessage(agent, msg, cwd, hostMessageId)
     try {
       if (this.closed) throw new Error('employee_stopping')
       const settled = this.renderer.onInbound(agent.id, msg)
@@ -115,7 +117,7 @@ export class Bridge {
       }
       if (content.length === 0) content.push({ type: 'text', text: '（用户发来一张图片）' })
       agent.followup({
-        id: randomUUID(),
+        id: hostMessageId,
         role: 'user',
         content,
         source: { kind: 'user' },
@@ -146,7 +148,9 @@ export class Bridge {
           agentOptions,
           setup: composition.setup,
         })
-        this.opts.log(`resumed session ${bound} for conversation ${conversationId}`)
+        this.opts.log(
+          `resumed session ${bound}${this.opts.exclusiveOwnership ? '' : ` for conversation ${conversationId}`}`,
+        )
         return this.own(handle)
       } catch (err) {
         if (this.opts.exclusiveOwnership) {
@@ -172,7 +176,7 @@ export class Bridge {
     })
     this.bindings.set(conversationId, id)
     this.opts.log(
-      `created session ${id} for conversation ${conversationId} (preset=${composition.agentPreset ?? 'none'})`,
+      `created session ${id}${this.opts.exclusiveOwnership ? '' : ` for conversation ${conversationId}`} (preset=${composition.agentPreset ?? 'none'})`,
     )
     return this.own(handle)
   }

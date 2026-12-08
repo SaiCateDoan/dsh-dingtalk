@@ -8,6 +8,9 @@
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
+import { DigitalEmployeeMemory } from './digital-employee-memory.js'
+import { installEmployeeMemory } from './digital-employee-memory-tools.js'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   accountStateDir,
@@ -21,6 +24,7 @@ import { registerDingTalkSettings } from './settings.js'
 import { registerDwsConsole } from './dws-console.js'
 import { registerDwsConsoleLogin } from './dws-console-login.js'
 import { DIGITAL_EMPLOYEE_OUTPUT_TOOLS, DigitalEmployeeOutput } from './digital-employee-output.js'
+import { DIGITAL_EMPLOYEE_CARD_PRESETS_SERVICE } from './digital-employee-card-provider.js'
 import type { DigitalEmployeeBusinessEvent } from './digital-employee-business-events.js'
 import type { InboundMessage } from './stream.js'
 import { Outbound } from './outbound.js'
@@ -48,6 +52,12 @@ import { serveEmployeeControl } from './digital-employee-control.js'
 import { EmployeeLease } from './digital-employee-lease.js'
 import { cardTarget } from './targets.js'
 import { DwsDigitalEmployeeSource, type DigitalEmployeeInbound } from './digital-employee-runtime.js'
+import {
+  DIGITAL_EMPLOYEE_AUTHORIZATION_SERVICE,
+  digitalEmployeeAuthorizations,
+  formatDigitalEmployeeIdentity,
+} from './digital-employee-identity.js'
+export type { DigitalEmployeeAuthorization, DigitalEmployeeAuthorizations } from './digital-employee-identity.js'
 import { DigitalEmployeeApprovalManager, DigitalEmployeeTextRenderer } from './digital-employee-renderer.js'
 import { employeeA2ui } from './digital-employee-a2ui.js'
 import { routeDigitalEmployeePreTask } from './digital-employee-routing.js'
@@ -95,10 +105,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   registerDingTalkSettings(ctx, config)
   registerDwsConsoleLogin(ctx)
   const employeePlugins = new DigitalEmployeePlugins(resolveStateDir())
+  const employeeMemory = new DigitalEmployeeMemory(resolveStateDir())
   if (typeof ctx.provide === 'function') {
     ctx.provide(DIGITAL_EMPLOYEE_PLUGIN_SERVICE, { register: (plugin) => employeePlugins.register(plugin) })
+    ctx.provide(DIGITAL_EMPLOYEE_AUTHORIZATION_SERVICE, digitalEmployeeAuthorizations)
   }
-  registerDwsConsole(ctx, employeePlugins)
+  registerDwsConsole(ctx, employeePlugins, employeeMemory)
   const log = (line: string) => console.log(`[dsh-dingtalk ${new Date().toTimeString().slice(0, 8)}] ${line}`)
 
   const credentialProvider = (ctx as any).credentials as
@@ -125,7 +137,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const cwd = config.workspace || path.join(os.homedir(), 'dsh-dingtalk-workspace')
   fs.mkdirSync(cwd, { recursive: true })
   const employees = new EmployeeRuntimeRegistry((employee, instanceId) =>
-    startDigitalEmployee(ctx, config, employee, cwd, instanceId, employeePlugins),
+    startDigitalEmployee(ctx, config, employee, cwd, instanceId, employeePlugins, employeeMemory),
   )
   let controlReady = false
   try {
@@ -210,6 +222,7 @@ async function startDigitalEmployee(
   cwd: string,
   runtimeInstanceId: string,
   employeePlugins: DigitalEmployeePlugins,
+  employeeMemory: DigitalEmployeeMemory,
 ): Promise<EmployeeRuntime> {
   const log = (line: string) =>
     console.log(`[dsh-dingtalk:de:${employee.agentUuid} ${new Date().toTimeString().slice(0, 8)}] ${line}`)
@@ -237,7 +250,7 @@ async function startDigitalEmployee(
   const queue = new Queue(log)
   const features = config.digitalEmployeeFeatures
   const businessByMessageId = new Map<string, DigitalEmployeeBusinessEvent>()
-  const eventsByMessageId = new Map<string, DigitalEmployeeInbound['event']>()
+  const inputsByMessageId = new WeakMap<InboundMessage, DigitalEmployeeInbound>()
   const commandReplyEvents = new Map<string, DigitalEmployeeInbound['event']>()
   let commandSequence = 0
   let bridge!: Bridge
@@ -259,6 +272,7 @@ async function startDigitalEmployee(
   const runtime = new DwsDigitalEmployeeSource({
     employee,
     stateDir,
+    identityStateDir: resolveStateDir(),
     log,
     onCardAction: useCards ? (event) => a2ui.handleEvent(event) : undefined,
     onCardUnavailable: () => a2ui.disable(),
@@ -286,14 +300,14 @@ async function startDigitalEmployee(
     } finally {
       commandReplyEvents.delete(input.message.msgId)
     }
-    eventsByMessageId.set(input.message.msgId, input.event)
     renderer.accept(input)
     return queue.run(input.scopeKey, async () => {
       try {
         const message = {
           ...input.message,
-          text: `用 send_dingtalk_message、send_dingtalk_chart 或 send_dingtalk_card 在钉钉回复。最终正文不会转发。\n\n${input.message.text}`,
+          text: `用发送工具在钉钉回复，最终正文不会转发。普通回复用 send_dingtalk_message，图表用 send_dingtalk_chart，自定义卡片用 send_dingtalk_card。${ctx.get(DIGITAL_EMPLOYEE_CARD_PRESETS_SERVICE, true)?.version === 1 ? '早报、会议纪要等结构化结果优先用 send_dingtalk_business_card。' : ''}\n\n${formatDigitalEmployeeIdentity(input.identity, input.event.conversationType)}\n\n${input.message.text}`,
         }
+        inputsByMessageId.set(message, input)
         const sessionId = await bridge.process(message, input.scopeKey)
         await replySink.audit({
           eventId: input.event.eventId,
@@ -302,7 +316,6 @@ async function startDigitalEmployee(
           status: 'completed',
         })
       } catch (error) {
-        eventsByMessageId.delete(input.message.msgId)
         renderer.discard(input.message.msgId)
         log(`task failed (${error instanceof Error ? error.message : 'unknown'})`)
         try {
@@ -350,6 +363,7 @@ async function startDigitalEmployee(
     dwsProfile: employee.dwsProfile,
     operator: employee.operatorOpenDingTalkId,
     maxSendAttemptsPerTask: features?.maxSendAttemptsPerTask,
+    cardPresets: () => ctx.get(DIGITAL_EMPLOYEE_CARD_PRESETS_SERVICE, true),
   })
   renderer = new DigitalEmployeeTextRenderer(replySink, log, true)
   approvals = new DigitalEmployeeApprovalManager(
@@ -431,7 +445,7 @@ async function startDigitalEmployee(
     modelOverrides,
     workspaceOverrides,
     modelSelection: currentDefault,
-    onAgentMessage: async (agent, msg, sessionCwd) => {
+    onAgentMessage: async (agent, msg, sessionCwd, hostMessageId) => {
       const business = businessByMessageId.get(msg.msgId)
       if (business) {
         if (!agent.ctx.tools.guard) throw new Error('business_event_tool_guard_unavailable')
@@ -449,8 +463,9 @@ async function startDigitalEmployee(
           throw error
         }
       }
-      const event = eventsByMessageId.get(msg.msgId)
-      eventsByMessageId.delete(msg.msgId)
+      const input = inputsByMessageId.get(msg)
+      inputsByMessageId.delete(msg)
+      const event = input?.event
       if (event) {
         approvals.bindSession(agent.id, event)
         a2ui.bindSession(agent.id, event)
@@ -463,19 +478,39 @@ async function startDigitalEmployee(
         })
       }
       void workspace.attach(agent.id, sessionCwd)
-      if (event) {
-        const releasePlugins = await employeePlugins.mount(employee, agent.ctx)
-        try {
-          const unbind = output.bind(agent, { event })
-          return async () => {
+      if (input) {
+        const releaseIdentity = runtime.identities.bindTurn(agent, hostMessageId, input)
+        let releaseMemory: (() => void) | undefined
+        let releasePlugins: (() => Promise<void>) | undefined
+        let unbind: (() => void) | undefined
+        const close = async () => {
+          releaseIdentity()
+          try {
             try {
-              unbind()
+              unbind?.()
             } finally {
-              await releasePlugins()
+              releaseMemory?.()
             }
+          } finally {
+            await releasePlugins?.()
           }
+        }
+        try {
+          releaseMemory = installEmployeeMemory({
+            agent,
+            agentUuid: employee.agentUuid,
+            memory: employeeMemory,
+            currentUserId: (exec) => runtime.identities.currentPublicIdentity(exec)?.id,
+            factScope: createHash('sha256').update(input.scopeKey).digest('hex'),
+            canEditWorkflow:
+              input.event.conversationType === 'direct' &&
+              input.event.senderOpenDingTalkId === employee.operatorOpenDingTalkId,
+          })
+          releasePlugins = await employeePlugins.mount(employee, agent.ctx)
+          unbind = output.bind(agent, { event: input.event })
+          return close
         } catch (error) {
-          await releasePlugins()
+          await close()
           throw error
         }
       }

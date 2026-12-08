@@ -58,6 +58,8 @@ export interface UserMessage {
 /** Live agent handle (subset of the host `Agent` interface). */
 export interface HostAgent {
   readonly id: SessionId
+  /** Live session object, used to disambiguate session events from another runtime. */
+  readonly session: HostSession
   /** `idle` = no driver active; `running` = a turn is in flight. */
   readonly status: 'idle' | 'running'
   /** Agent-scoped registration boundary, available on already-loaded agents too. */
@@ -100,7 +102,20 @@ export interface HostToolDefinition {
 export interface HostToolExecution {
   readonly agent?: HostAgent
   readonly signal: AbortSignal
+  readonly token?: symbol
+  readonly parent?: symbol
 }
+
+export interface HostProposedStep {
+  readonly agent: HostAgent
+  readonly turn: number
+  readonly step: number
+  readonly messages: readonly { readonly id: string; readonly source?: { readonly kind: string } }[]
+  readonly signal: AbortSignal
+}
+
+export type HostStepDecision =
+  { readonly kind: 'reject' } | { readonly kind: 'enter'; readonly messages: HostProposedStep['messages'] }
 
 /** Agent-scoped services exposed during preset composition. */
 export interface HostAgentContext {
@@ -117,6 +132,17 @@ export interface HostAgentContext {
     ) => Promise<HostUserQuestionAnswer>,
     options?: { readonly prepend?: boolean },
   ): () => void
+  on(
+    name: 'agent/pre-step',
+    listener: (step: HostProposedStep, next: () => Promise<HostStepDecision>) => Promise<HostStepDecision>,
+    options?: { readonly prepend?: boolean },
+  ): () => void
+  on(
+    name: 'tools/execute',
+    listener: (exec: HostToolExecution, next: () => Promise<unknown>) => Promise<unknown>,
+    options?: { readonly prepend?: boolean },
+  ): () => void
+  on(name: 'session/event', listener: (session: HostSession, event: HostSessionEvent) => void): () => void
   /** Register a fail-closed approval answerer scoped to this Agent. */
   on(
     name: 'approval/request',

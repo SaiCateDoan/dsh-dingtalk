@@ -446,7 +446,65 @@ window.__ModuleLoader__.load({
         refreshedAt: 'Last refreshed: {time}',
         notRefreshed: 'Not refreshed yet',
         nav: 'DingTalk',
-        intro: 'Sign in to a DingTalk organization and manage its digital employees.',
+        intro: 'Sign in to DingTalk to manage accounts, publishing, visibility, and employee connections to DSH.',
+        connectedNav: 'Connected employees',
+        connectedIntro: 'Manage memory and DSH plugins for digital employees connected to this DSH host.',
+        connectedEmpty:
+          'No connected employees could be verified. On the DingTalk page, check that the supervisor account is signed in and that the employee is connected to this host.',
+        connectedSections: 'Employee management sections',
+        discardChanges: 'Discard unsaved changes?',
+        discardEmployeeChanges: 'Switching employees discards your unsaved memory or plugin changes.',
+        discardRefreshChanges: 'Refreshing the employee list discards your unsaved memory or plugin changes.',
+        discardMemoryTypeChanges: 'Changing memory type discards your unsaved fact limit.',
+        unsavedMemory: 'Unsaved memory changes.',
+        serviceStopping: 'Stopping',
+        serviceRegistered: 'Registered',
+        serviceFailed: 'Failed',
+        serviceBlocked: 'Blocked',
+        serviceDegraded: 'Degraded',
+        publishingState: 'Publishing',
+        unpublishedState: 'Unpublished',
+        connectedChoose: 'Connected employee',
+        connectedOption: '{employee} · {profile}',
+        connectedUnavailable:
+          'This DSH host does not support the connected employees page yet. Update the connector and restart DSH Web.',
+        memory: 'Memory',
+        memoryKind: 'Memory type',
+        'memory.user': 'User memory',
+        'memory.fact': 'Employee facts',
+        'memory.business': 'Business workflows',
+        'memoryNote.user':
+          'User memory is shared across connected employees on this host. Changes here affect each employee that uses it.',
+        'memoryNote.fact': 'Facts apply only to this employee.',
+        'memoryNote.business': 'Business workflows apply only to this employee.',
+        memorySearch: 'Search memory',
+        memorySearchGo: 'Search',
+        memoryClearSearch: 'Clear search',
+        memoryEmpty: 'No memory records yet.',
+        memoryNoMatch: 'No memory records match your search.',
+        memoryResults: '{first}–{last} of {total}',
+        memoryUpdated: 'Updated {time}',
+        memoryAdd: 'Add record',
+        memoryEdit: 'Edit',
+        memoryDelete: 'Delete',
+        memoryEditRecord: 'Edit record',
+        memorySave: 'Save record',
+        memoryText: 'Content',
+        memoryTitle: 'Workflow title',
+        memorySaved: 'Memory record saved.',
+        memoryDeleted: 'Memory record deleted.',
+        memoryMissing: 'This record no longer exists. Refresh the list and choose another record.',
+        memoryConfirmDelete: 'Permanently delete this memory record: “{record}”?',
+        memoryConfirmUserDelete:
+          'Permanently delete memory for user {id}? This affects all connected employees that use this memory.',
+        memoryOutcomeUnknown: 'The change may have been saved. Refresh memory to check before trying again.',
+        memoryLimit: 'Saved fact limit',
+        memoryLimitHelp:
+          'Store 1–1,000 facts for this employee. Lowering the limit immediately removes the oldest facts beyond the new limit.',
+        memorySaveLimit: 'Save limit',
+        memoryConfirmLimit:
+          'Set the fact limit to {limit}? If there are more facts than this, the oldest will be permanently removed.',
+        memoryLimitSaved: 'Fact limit saved.',
         account: 'DingTalk account',
         region: 'DingTalk edition',
         cn: 'Mainland China',
@@ -579,6 +637,8 @@ window.__ModuleLoader__.load({
         not_bound: 'This employee is not connected to this DSH host.',
         forbidden: 'This DSH browser session is not allowed to perform that operation.',
         failed: 'The DingTalk request failed. Refresh to check the current state before retrying.',
+        previous_host_release_unconfirmed:
+          'The DSH connection could not be started because the previous host did not confirm that it had released the connection. Contact your DSH administrator for help.',
         outcome_unknown:
           'DingTalk may have applied the change, but the result could not be confirmed. Refresh and check the current state before trying again.',
       },
@@ -586,7 +646,59 @@ window.__ModuleLoader__.load({
         refreshedAt: '上次刷新：{time}',
         notRefreshed: '尚未刷新',
         nav: '钉钉',
-        intro: '登录钉钉组织，管理该组织的数字员工。',
+        intro: '登录钉钉以管理账号、员工发布、可见范围和 DSH 连接。',
+        connectedNav: '已连接的数字员工',
+        connectedIntro: '管理已接入此 DSH 主机的数字员工的记忆和 DSH 插件。',
+        connectedEmpty: '没有可验证的已连接员工。请在钉钉页面确认员工的主管账号已登录，并确认员工已接入此主机。',
+        connectedSections: '员工管理分区',
+        discardChanges: '放弃未保存的更改？',
+        discardEmployeeChanges: '切换员工将放弃未保存的记忆或插件更改。',
+        discardRefreshChanges: '刷新员工列表将放弃未保存的记忆或插件更改。',
+        discardMemoryTypeChanges: '切换记忆类型将放弃未保存的事实存储上限。',
+        unsavedMemory: '有未保存的记忆更改。',
+        serviceStopping: '正在停止',
+        serviceRegistered: '已登记',
+        serviceFailed: '失败',
+        serviceBlocked: '受阻',
+        serviceDegraded: '降级运行',
+        publishingState: '正在发布',
+        unpublishedState: '未发布',
+        connectedChoose: '已连接的员工',
+        connectedOption: '{employee} · {profile}',
+        connectedUnavailable: '此 DSH 主机尚不支持已连接员工页面。请更新连接器并重启 DSH Web。',
+        memory: '记忆',
+        memoryKind: '记忆类型',
+        'memory.user': '用户记忆',
+        'memory.fact': '员工事实',
+        'memory.business': '业务流程',
+        'memoryNote.user': '此主机上已连接的员工共享用户记忆。修改会影响使用此记忆的所有员工。',
+        'memoryNote.fact': '事实仅供此员工使用。',
+        'memoryNote.business': '业务流程仅供此员工使用。',
+        memorySearch: '搜索记忆',
+        memorySearchGo: '搜索',
+        memoryClearSearch: '清除搜索',
+        memoryEmpty: '暂无记忆记录。',
+        memoryNoMatch: '没有符合搜索条件的记忆记录。',
+        memoryResults: '第 {first}–{last} 条，共 {total} 条',
+        memoryUpdated: '更新于 {time}',
+        memoryAdd: '新增记录',
+        memoryEdit: '编辑',
+        memoryDelete: '删除',
+        memoryEditRecord: '编辑记录',
+        memorySave: '保存记录',
+        memoryText: '内容',
+        memoryTitle: '业务流程标题',
+        memorySaved: '记忆记录已保存。',
+        memoryDeleted: '记忆记录已删除。',
+        memoryMissing: '此记录已不存在，请刷新列表后重新选择。',
+        memoryConfirmDelete: '永久删除这条记忆记录：「{record}」？',
+        memoryConfirmUserDelete: '永久删除用户 {id} 的记忆？此操作将影响所有使用此记忆的已连接员工。',
+        memoryOutcomeUnknown: '更改可能已保存，请刷新记忆并检查后重试。',
+        memoryLimit: '事实存储上限',
+        memoryLimitHelp: '此员工可存储 1–1,000 条事实。降低上限后，超出上限的最早记录会立即删除。',
+        memorySaveLimit: '保存上限',
+        memoryConfirmLimit: '将事实存储上限设为 {limit} 条？超出上限的最早记录会被永久删除。',
+        memoryLimitSaved: '事实存储上限已保存。',
         account: '钉钉账号',
         region: '钉钉版本',
         cn: '中国大陆版',
@@ -710,6 +822,7 @@ window.__ModuleLoader__.load({
         not_bound: '此员工未连接到此 DSH 主机。',
         forbidden: '当前 DSH 浏览器会话无权执行此操作。',
         failed: '钉钉请求失败。重试前请先刷新并确认当前状态。',
+        previous_host_release_unconfirmed: '无法启动 DSH 连接：原宿主未确认释放连接。请联系 DSH 管理员处理。',
         outcome_unknown: '钉钉可能已应用更改，但无法确认结果。请刷新并检查当前状态后再重试。',
       },
     }
@@ -748,6 +861,8 @@ window.__ModuleLoader__.load({
       .dsh-dingtalk-console .ddc-list { list-style: none; padding: 0; }
       .dsh-dingtalk-console .ddc-list li { overflow-wrap: anywhere; }
       .dsh-dingtalk-console .ddc-inline-detail { border-block-start: 1px solid var(--dsw-alias-border-l2); padding-block-start: 12px; }
+      .dsh-dingtalk-console .ddc-memory-text { white-space: pre-wrap; max-block-size: 12rem; overflow: auto; }
+      .dsh-dingtalk-console .ddc-memory-limit { inline-size: 7rem; }
       .dsh-dingtalk-console li > .ddc-row button { margin-inline-start: auto; }
       .dsh-dingtalk-console :is([role=alert], a, code, select) { overflow-wrap: anywhere; }
       .dsh-dingtalk-console a { color: var(--dsw-alias-link); text-decoration: underline; }
@@ -770,8 +885,10 @@ window.__ModuleLoader__.load({
       'unavailable',
       'failed',
       'profile_not_found',
+      'previous_host_release_unconfirmed',
       'outcome_unknown',
       'plugins_changed',
+      'memory_not_found',
       'busy',
       'not_bound',
       'forbidden',
@@ -779,7 +896,10 @@ window.__ModuleLoader__.load({
     const errorKey = (error) => (consoleErrors.has(error?.message) ? error.message : 'failed')
 
     async function consoleRequest(path, signal, payload) {
-      const unverified = path === 'dws/employee' && payload?.action === 'setPlugins' ? 'outcome_unknown' : 'failed'
+      const action = path === 'dws/employee' ? payload?.action : undefined
+      const unverified = ['setPlugins', 'memory.save', 'memory.delete', 'memory.config'].includes(action)
+        ? 'outcome_unknown'
+        : 'failed'
       const response = await fetch(new URL('api/dsh-dingtalk/' + path, document.baseURI), {
         signal,
         credentials: 'same-origin',
@@ -797,10 +917,9 @@ window.__ModuleLoader__.load({
       if (response.status === 401 || response.status === 403) throw new Error('forbidden')
       const body = await response.json().catch(() => null)
       if (!response.ok) {
-        // Older Host code uses the same route but rejects the valid listPlugins action as unknown.
+        // An older Host may use the same route but reject these read actions as unknown.
         if (
-          path === 'dws/employee' &&
-          payload?.action === 'listPlugins' &&
+          ['listPlugins', 'listConnected'].includes(action) &&
           (response.status === 404 || (response.status === 400 && body?.error === 'invalid'))
         )
           throw new Error('unavailable')
@@ -892,6 +1011,24 @@ window.__ModuleLoader__.load({
         h('path', {
           d: 'M3 3.5c2.5 6 7.5 8.2 13.4 9L14 16h2.6L15 21l6-7.2h-3.1l2.2-3.4c.8-1.3.1-2.3-1.3-2.6C13.4 6.9 8 5.4 3 3.5Zm1.1 5.4c1.3 3.4 4.6 5.7 8.7 6.4l1.4-2c-3.9-.7-7.5-2-10.1-4.4Zm2.5 5.4c1.1 2.2 2.8 3.4 5.1 3.9l1.1-1.8c-2.3-.3-4.4-1-6.2-2.1Z',
         }),
+      )
+    }
+
+    function ConnectedEmployeesIcon({ size = 16 }) {
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.5,
+          strokeLinecap: 'round',
+          'aria-hidden': true,
+        },
+        h('circle', { cx: 9, cy: 7, r: 3 }),
+        h('path', { d: 'M3 20v-2a6 6 0 0 1 12 0v2M16 4.5a3 3 0 0 1 0 5.5m2 3a5 5 0 0 1 3 5v2' }),
       )
     }
 
@@ -1151,6 +1288,13 @@ window.__ModuleLoader__.load({
         running: 'running',
         stopped: 'notRunning',
         starting: 'serviceStarting',
+        stopping: 'serviceStopping',
+        registered: 'serviceRegistered',
+        failed: 'serviceFailed',
+        blocked: 'serviceBlocked',
+        degraded: 'serviceDegraded',
+        publishing: 'publishingState',
+        unpublished: 'unpublishedState',
         unknown: 'unknown',
         published: 'publishedState',
         online: 'publishedState',
@@ -1224,7 +1368,7 @@ window.__ModuleLoader__.load({
       return response
     }
 
-    function EmployeePlugins({ t, profile, employee, busy, detailPending, run, onUnbound }) {
+    function EmployeePlugins({ t, profile, employee, busy, run, onUnbound, onDirtyChange, headingRef }) {
       const agentUuid = employee.agentUuid
       const [snapshot, setSnapshot] = React.useState(null)
       const [draft, setDraft] = React.useState(new Set())
@@ -1268,7 +1412,8 @@ window.__ModuleLoader__.load({
         })
         setSaved(false)
       }
-      const changed = snapshot?.plugins.some((plugin) => plugin.enabled !== draft.has(plugin.id))
+      const changed = snapshot?.plugins.some((plugin) => plugin.enabled !== draft.has(plugin.id)) ?? false
+      React.useEffect(() => onDirtyChange(changed), [changed, onDirtyChange])
       const loading = !snapshot && !issue
       const requiresReload = [
         'outcome_unknown',
@@ -1286,7 +1431,7 @@ window.__ModuleLoader__.load({
           unavailable: 'pluginsUnavailable',
           outcome_unknown: 'pluginsOutcomeUnknown',
         }[issue] ?? issue
-      const disabled = busy || detailPending
+      const disabled = busy
       const save = () => {
         setConfirming(null)
         if (!changed || disabled || requiresReload) return
@@ -1328,7 +1473,7 @@ window.__ModuleLoader__.load({
         h(
           'fieldset',
           { className: 'ddc-stack', disabled, 'aria-busy': loading || saving },
-          h('legend', null, h('h3', null, t('plugins'))),
+          h('legend', null, h('h3', { ref: headingRef, tabIndex: -1 }, t('plugins'))),
           h('p', null, t('pluginsNote')),
           snapshot?.plugins.length === 0 && h('p', null, t('noPlugins')),
           !requiresReload &&
@@ -1390,6 +1535,645 @@ window.__ModuleLoader__.load({
                     if (!disabled) reload()
                   }
                 : save,
+          }),
+      )
+    }
+
+    const memoryKinds = ['user', 'fact', 'business']
+    const connectedKey = ({ agentUuid, profile }) => JSON.stringify([profile, agentUuid])
+    const employeeAction = (signal, action, fields) => consoleRequest('dws/employee', signal, { action, ...fields })
+
+    async function listConnectedEmployees(signal) {
+      const { employees } = await employeeAction(signal, 'listConnected')
+      if (
+        !Array.isArray(employees) ||
+        !employees.every(
+          (employee) =>
+            typeof employee?.profile === 'string' &&
+            employee.profile.length > 0 &&
+            typeof employee.agentUuid === 'string' &&
+            employee.agentUuid.length > 0 &&
+            (employee.name == null || typeof employee.name === 'string'),
+        ) ||
+        new Set(employees.map(connectedKey)).size !== employees.length
+      )
+        throw new Error('failed')
+      return employees
+    }
+
+    function ConnectedEmployeesPage({ t }) {
+      const [employees, setEmployees] = React.useState(null)
+      const [selectedKey, setSelectedKey] = React.useState('')
+      const [issue, setIssue] = React.useState('')
+      const [loadedAt, setLoadedAt] = React.useState(null)
+      const [memoryDirty, setMemoryDirty] = React.useState(false)
+      const [pluginsDirty, setPluginsDirty] = React.useState(false)
+      const [confirmation, setConfirmation] = React.useState(null)
+      const [revision, setRevision] = React.useState(0)
+      const memoryHeading = React.useRef(null)
+      const pluginsHeading = React.useRef(null)
+      const dirty = memoryDirty || pluginsDirty
+      const { busy: loading, run: runList } = useConsoleRequest()
+      const { busy, run } = useConsoleRequest()
+      const refresh = React.useCallback(() => {
+        void runList(
+          async (signal) => {
+            setIssue('')
+            const next = await listConnectedEmployees(signal)
+            if (signal.aborted) return
+            setEmployees(next)
+            setLoadedAt(Date.now())
+            setSelectedKey((previous) =>
+              next.some((employee) => connectedKey(employee) === previous)
+                ? previous
+                : next[0]
+                  ? connectedKey(next[0])
+                  : '',
+            )
+          },
+          (key) => {
+            if (key === 'forbidden' || key === 'unavailable') setEmployees(null)
+            setIssue(key === 'unavailable' ? 'connectedUnavailable' : key)
+          },
+        )
+      }, [runList])
+      React.useEffect(refresh, [refresh])
+      const clearDrafts = React.useCallback(() => {
+        setMemoryDirty(false)
+        setPluginsDirty(false)
+        setRevision((previous) => previous + 1)
+      }, [])
+      const onUnbound = React.useCallback(() => {
+        setIssue('not_bound')
+        setEmployees(null)
+        clearDrafts()
+      }, [clearDrafts])
+      React.useEffect(() => {
+        if (!dirty) return
+        const warn = (event) => {
+          event.preventDefault()
+          event.returnValue = true
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [dirty])
+      const perform = (action) => {
+        setConfirmation(null)
+        clearDrafts()
+        if (action.type === 'refresh') refresh()
+        else setSelectedKey(action.key)
+      }
+      const requestSwitch = (action) => {
+        if (dirty) setConfirmation(action)
+        else perform(action)
+      }
+      const employee = employees?.find((row) => connectedKey(row) === selectedKey)
+      return h(
+        'div',
+        { className: 'dsh-dingtalk-console' },
+        h('style', null, consoleStyles),
+        h(
+          'div',
+          { className: 'ddc-content' },
+          h('header', null, h('h1', null, t('connectedNav')), h('p', null, t('connectedIntro'))),
+          h(
+            'section',
+            { className: 'ddc-stack', 'aria-busy': loading },
+            h(
+              'div',
+              { className: 'ddc-row ddc-between' },
+              h('p', null, refreshLabel(t, loadedAt)),
+              h(
+                'button',
+                { type: 'button', disabled: loading || busy, onClick: () => requestSwitch({ type: 'refresh' }) },
+                t('refreshList'),
+              ),
+            ),
+            loading && h('p', { role: 'status' }, t('loading')),
+            issue && h('p', { role: 'alert' }, t(issue)),
+            employees?.length === 0 && h('p', null, t('connectedEmpty')),
+            employee &&
+              h(
+                React.Fragment,
+                null,
+                h(
+                  'label',
+                  null,
+                  t('connectedChoose'),
+                  h(
+                    'select',
+                    {
+                      value: selectedKey,
+                      disabled: busy || loading,
+                      onChange: (event) => requestSwitch({ type: 'employee', key: event.target.value }),
+                    },
+                    employees.map((row) =>
+                      h(
+                        'option',
+                        { key: connectedKey(row), value: connectedKey(row) },
+                        t('connectedOption', {
+                          employee: employeeName(row),
+                          profile: row.profile,
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+                h('p', null, t('employeeId'), ': ', h('code', null, employee.agentUuid)),
+                employee.status && h('p', null, t('connection', { status: labelStatus(t, employee.status) })),
+                h(
+                  'nav',
+                  { className: 'ddc-row', 'aria-label': t('connectedSections') },
+                  h('button', { type: 'button', onClick: () => memoryHeading.current?.focus() }, t('memory')),
+                  h('button', { type: 'button', onClick: () => pluginsHeading.current?.focus() }, t('plugins')),
+                ),
+                h(EmployeeMemory, {
+                  key: `memory:${selectedKey}:${revision}`,
+                  t,
+                  employee,
+                  busy: busy || loading,
+                  run,
+                  onUnbound,
+                  onDirtyChange: setMemoryDirty,
+                  headingRef: memoryHeading,
+                }),
+                h(EmployeePlugins, {
+                  key: `plugins:${selectedKey}:${revision}`,
+                  t,
+                  profile: employee.profile,
+                  employee,
+                  busy: busy || loading,
+                  run,
+                  onUnbound,
+                  onDirtyChange: setPluginsDirty,
+                  headingRef: pluginsHeading,
+                }),
+              ),
+            confirmation &&
+              h(ConfirmDialog, {
+                t,
+                title: t('discardChanges'),
+                text: t(confirmation.type === 'refresh' ? 'discardRefreshChanges' : 'discardEmployeeChanges'),
+                onCancel: () => setConfirmation(null),
+                onConfirm: () => perform(confirmation),
+              }),
+          ),
+        ),
+      )
+    }
+
+    const memoryRecordLabel = ({ id, title, text }) => {
+      const chars = Array.from((title || text).trim().replace(/\s+/gu, ' ') || id)
+      return chars.length > 72 ? `${chars.slice(0, 72).join('')}…` : chars.join('')
+    }
+
+    const isMemoryRecord = (record) =>
+      typeof record?.id === 'string' &&
+      record.id.length > 0 &&
+      typeof record.text === 'string' &&
+      typeof record.updatedAt === 'string' &&
+      Number.isFinite(Date.parse(record.updatedAt)) &&
+      (record.title == null || typeof record.title === 'string')
+
+    async function employeeMemoryRequest(signal, employee, action, options) {
+      const { agentUuid, profile } = employee
+      const response = await employeeAction(signal, action, { profile, agentUuid, ...options })
+      const validLimit = Number.isInteger(response?.limit) && response.limit >= 1 && response.limit <= 1000
+      if (action === 'memory.list') {
+        if (
+          !Array.isArray(response?.items) ||
+          !response.items.every(isMemoryRecord) ||
+          new Set(response.items.map(({ id }) => id)).size !== response.items.length ||
+          !Number.isInteger(response.total) ||
+          response.total < response.items.length ||
+          !Number.isInteger(response.pageSize) ||
+          response.pageSize < 1 ||
+          response.items.length > response.pageSize ||
+          (options.kind === 'fact' && !validLimit)
+        )
+          throw new Error('failed')
+      } else if (
+        (action === 'memory.save' && (!isMemoryRecord(response) || (options.id && response.id !== options.id))) ||
+        (action === 'memory.delete' && typeof response?.deleted !== 'boolean') ||
+        (action === 'memory.config' && (!validLimit || response.limit !== options.limit))
+      )
+        throw new Error('outcome_unknown')
+      return response
+    }
+
+    function EmployeeMemory({ t, employee, busy, run, onUnbound, onDirtyChange, headingRef }) {
+      const [kind, setKind] = React.useState('user')
+      const [search, setSearch] = React.useState('')
+      const [query, setQuery] = React.useState('')
+      const [offset, setOffset] = React.useState(0)
+      const [revision, setRevision] = React.useState(0)
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [issue, setIssue] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [editor, setEditor] = React.useState(null)
+      const [limitDraft, setLimitDraft] = React.useState(null)
+      const [confirmation, setConfirmation] = React.useState(null)
+      const [refreshRequired, setRefreshRequired] = React.useState(false)
+      const editorId = React.useId()
+      const headingId = React.useId()
+      const loading = !snapshot && !issue
+      const disabled = busy || loading || refreshRequired
+      const writesDisabled = disabled || !snapshot
+      const limit = limitDraft ?? (snapshot?.limit === undefined ? '' : String(snapshot.limit))
+      const limitDirty =
+        kind === 'fact' && limitDraft !== null && (snapshot === null || Number(limitDraft) !== snapshot.limit)
+      const dirty = !!editor || limitDirty
+      React.useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+      const { agentUuid, profile } = employee
+
+      React.useEffect(() => {
+        const controller = new AbortController()
+        employeeMemoryRequest(controller.signal, { agentUuid, profile }, 'memory.list', { kind, query, offset }).then(
+          (next) => {
+            if (controller.signal.aborted) return
+            if (offset > 0 && next.items.length === 0) {
+              setOffset(Math.max(0, Math.floor((next.total - 1) / next.pageSize) * next.pageSize))
+              return
+            }
+            setSnapshot(next)
+          },
+          (error) => {
+            if (controller.signal.aborted) return
+            const key = errorKey(error)
+            if (key === 'not_bound') onUnbound()
+            setIssue(key)
+          },
+        )
+        return () => controller.abort()
+      }, [agentUuid, profile, kind, query, offset, revision, onUnbound])
+
+      const reload = () => {
+        setIssue('')
+        setSnapshot(null)
+        setRefreshRequired(false)
+        setRevision((value) => value + 1)
+      }
+      const selectKind = (value) => {
+        setEditor(null)
+        setLimitDraft(null)
+        setSearch('')
+        setQuery('')
+        setOffset(0)
+        setKind(value)
+        setNotice('')
+        reload()
+      }
+      const applySearch = (value) => {
+        if (editor || disabled) return
+        setQuery(value.trim())
+        setOffset(0)
+        setNotice('')
+        reload()
+      }
+      const write = (action, fields, success) => {
+        if (writesDisabled) return
+        setIssue('')
+        setNotice('')
+        void run(
+          async (signal) => {
+            const result = await employeeMemoryRequest(signal, employee, action, fields)
+            if (signal.aborted) return
+            setNotice(action === 'memory.delete' && !result.deleted ? 'memoryMissing' : success)
+            setEditor(null)
+            if (action === 'memory.config') setLimitDraft(null)
+            reload()
+            headingRef.current?.focus()
+          },
+          (key) => {
+            if (key === 'not_bound') onUnbound()
+            if (key === 'forbidden') {
+              setSnapshot(null)
+              setEditor(null)
+              setLimitDraft(null)
+            }
+            if (key === 'outcome_unknown' || key === 'memory_not_found') setRefreshRequired(true)
+            setIssue({ outcome_unknown: 'memoryOutcomeUnknown', memory_not_found: 'memoryMissing' }[key] ?? key)
+          },
+        )
+      }
+      const submitEditor = (event) => {
+        event.preventDefault()
+        if (!editor?.text.trim() || (kind === 'business' && !editor.title.trim())) return
+        write(
+          'memory.save',
+          {
+            kind,
+            ...(editor.id && { id: editor.id }),
+            text: editor.text,
+            ...(kind === 'business' && { title: editor.title }),
+          },
+          'memorySaved',
+        )
+      }
+      const confirmWrite = () => {
+        const target = confirmation
+        setConfirmation(null)
+        if (target.limit !== undefined)
+          write('memory.config', { limit: target.limit, confirm: true }, 'memoryLimitSaved')
+        else write('memory.delete', { kind, id: target.id, confirm: true }, 'memoryDeleted')
+      }
+      return h(
+        'section',
+        { className: 'ddc-stack ddc-inline-detail', 'aria-labelledby': headingId, 'aria-busy': loading || busy },
+        h('h2', { id: headingId, ref: headingRef, tabIndex: -1 }, t('memory')),
+        h(
+          'label',
+          null,
+          t('memoryKind'),
+          h(
+            'select',
+            {
+              value: kind,
+              disabled: busy || !!editor,
+              onChange: (event) => {
+                const value = event.target.value
+                if (limitDirty) setConfirmation({ kind: value })
+                else selectKind(value)
+              },
+            },
+            memoryKinds.map((value) => h('option', { key: value, value }, t(`memory.${value}`))),
+          ),
+        ),
+        h('p', null, t(`memoryNote.${kind}`)),
+        h(
+          'form',
+          {
+            className: 'ddc-row ddc-login-form',
+            onSubmit: (event) => {
+              event.preventDefault()
+              applySearch(search)
+            },
+          },
+          h(
+            'label',
+            null,
+            t('memorySearch'),
+            h('input', {
+              type: 'search',
+              value: search,
+              maxLength: 120,
+              disabled: disabled || !!editor,
+              onChange: (event) => setSearch(event.target.value),
+            }),
+          ),
+          h('button', { type: 'submit', disabled: disabled || !!editor }, t('memorySearchGo')),
+          (search || query) &&
+            h(
+              'button',
+              {
+                type: 'button',
+                disabled: disabled || !!editor,
+                onClick: () => {
+                  setSearch('')
+                  applySearch('')
+                },
+              },
+              t('memoryClearSearch'),
+            ),
+        ),
+        h(
+          'div',
+          { className: 'ddc-row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              disabled: busy || loading || (!!editor && !refreshRequired),
+              onClick: () => {
+                setNotice('')
+                reload()
+              },
+            },
+            t('refreshList'),
+          ),
+          kind !== 'user' &&
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'ddc-primary',
+                disabled: writesDisabled || !!editor,
+                onClick: () => setEditor({ text: '', title: '' }),
+              },
+              t('memoryAdd'),
+            ),
+        ),
+        loading && h('p', { role: 'status' }, t('loading')),
+        issue && h('p', { role: 'alert' }, t(issue)),
+        dirty && !busy && h('p', null, t('unsavedMemory')),
+        notice && h('p', { role: 'status' }, t(notice)),
+        editor &&
+          h(
+            'form',
+            { className: 'ddc-card ddc-stack', onSubmit: submitEditor, 'aria-labelledby': editorId },
+            h('h3', { id: editorId }, t(editor.id ? 'memoryEditRecord' : 'memoryAdd')),
+            kind === 'user' && h('p', null, h('code', null, editor.id)),
+            kind === 'business' &&
+              h(
+                'label',
+                null,
+                t('memoryTitle'),
+                h('input', {
+                  autoFocus: true,
+                  required: true,
+                  maxLength: 80,
+                  value: editor.title,
+                  disabled: writesDisabled,
+                  onChange: (event) => setEditor({ ...editor, title: event.target.value }),
+                }),
+              ),
+            h(
+              'label',
+              null,
+              t('memoryText'),
+              h('textarea', {
+                autoFocus: kind !== 'business',
+                required: true,
+                maxLength: 4000,
+                rows: 6,
+                value: editor.text,
+                disabled: writesDisabled,
+                onChange: (event) => setEditor({ ...editor, text: event.target.value }),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'ddc-row' },
+              h('button', { type: 'submit', className: 'ddc-primary', disabled: writesDisabled }, t('memorySave')),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  disabled: busy,
+                  onClick: () => {
+                    setEditor(null)
+                    headingRef.current?.focus()
+                  },
+                },
+                t('cancel'),
+              ),
+            ),
+          ),
+        snapshot &&
+          (snapshot.items.length === 0
+            ? h('p', null, t(query ? 'memoryNoMatch' : 'memoryEmpty'))
+            : h(
+                'ul',
+                { className: 'ddc-list ddc-stack' },
+                snapshot.items.map((record) =>
+                  h(
+                    'li',
+                    { key: record.id, className: 'ddc-card ddc-stack' },
+                    record.title && h('h3', null, record.title),
+                    kind === 'user' && h('h3', null, h('code', null, record.id)),
+                    h(
+                      'p',
+                      null,
+                      h(
+                        'time',
+                        { dateTime: record.updatedAt },
+                        t('memoryUpdated', { time: new Date(record.updatedAt).toLocaleString() }),
+                      ),
+                    ),
+                    h('p', { className: 'ddc-memory-text', tabIndex: 0 }, record.text),
+                    h(
+                      'div',
+                      { className: 'ddc-row' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          disabled: writesDisabled || !!editor,
+                          onClick: () => setEditor({ ...record, title: record.title || '' }),
+                        },
+                        t('memoryEdit'),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          disabled: writesDisabled || !!editor,
+                          className: 'ddc-danger',
+                          onClick: () => setConfirmation({ id: record.id, label: memoryRecordLabel(record) }),
+                        },
+                        t('memoryDelete'),
+                      ),
+                    ),
+                  ),
+                ),
+              )),
+        snapshot?.total > 0 &&
+          h(
+            'div',
+            { className: 'ddc-row' },
+            h(
+              'button',
+              {
+                type: 'button',
+                disabled: disabled || !!editor || !offset,
+                onClick: () => {
+                  setOffset(Math.max(0, offset - snapshot.pageSize))
+                  setNotice('')
+                  reload()
+                },
+              },
+              t('previous'),
+            ),
+            h(
+              'span',
+              null,
+              t('memoryResults', { first: offset + 1, last: offset + snapshot.items.length, total: snapshot.total }),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                disabled: disabled || !!editor || offset + snapshot.items.length >= snapshot.total,
+                onClick: () => {
+                  setOffset(offset + snapshot.pageSize)
+                  setNotice('')
+                  reload()
+                },
+              },
+              t('next'),
+            ),
+          ),
+        kind === 'fact' &&
+          snapshot &&
+          h(
+            'form',
+            {
+              className: 'ddc-card ddc-stack',
+              onSubmit: (event) => {
+                event.preventDefault()
+                const value = Number(limit)
+                if (
+                  !writesDisabled &&
+                  !editor &&
+                  Number.isInteger(value) &&
+                  value >= 1 &&
+                  value <= 1000 &&
+                  value !== snapshot.limit
+                )
+                  setConfirmation({ limit: value })
+              },
+            },
+            h(
+              'label',
+              null,
+              t('memoryLimit'),
+              h('input', {
+                type: 'number',
+                className: 'ddc-memory-limit',
+                min: 1,
+                max: 1000,
+                required: true,
+                value: limit,
+                disabled: writesDisabled || !!editor,
+                onChange: (event) =>
+                  setLimitDraft(event.target.value === String(snapshot.limit) ? null : event.target.value),
+              }),
+            ),
+            h('p', null, t('memoryLimitHelp')),
+            h(
+              'div',
+              null,
+              h(
+                'button',
+                { type: 'submit', disabled: writesDisabled || !!editor || Number(limit) === snapshot.limit },
+                t('memorySaveLimit'),
+              ),
+            ),
+          ),
+        confirmation &&
+          h(ConfirmDialog, {
+            t,
+            title: t(
+              confirmation.kind
+                ? 'discardChanges'
+                : confirmation.limit !== undefined
+                  ? 'memorySaveLimit'
+                  : 'memoryDelete',
+            ),
+            text: confirmation.kind
+              ? t('discardMemoryTypeChanges')
+              : confirmation.limit !== undefined
+                ? t('memoryConfirmLimit', { limit: confirmation.limit })
+                : kind === 'user'
+                  ? t('memoryConfirmUserDelete', { id: confirmation.id })
+                  : t('memoryConfirmDelete', { record: confirmation.label }),
+            onCancel: () => setConfirmation(null),
+            onConfirm: confirmation.kind
+              ? () => {
+                  setConfirmation(null)
+                  selectKind(confirmation.kind)
+                }
+              : confirmWrite,
           }),
       )
     }
@@ -1656,10 +2440,6 @@ window.__ModuleLoader__.load({
         if (selectedId !== employee.agentUuid) setSelected(employee)
       }
       const state = connection?.agentUuid === selectedId ? connection?.status : undefined
-      const bound = connection?.agentUuid === selectedId && connection?.bindingState === 'bound' && state !== 'unbound'
-      const clearUnverifiedBinding = React.useCallback((agentUuid) => {
-        setConnection((previous) => (previous?.agentUuid === agentUuid ? null : previous))
-      }, [])
       const transitioning = ['starting', 'stopping'].includes(state)
       const registered = connection?.restartRequired === true || state === 'registered'
       const degraded =
@@ -1776,17 +2556,6 @@ window.__ModuleLoader__.load({
           h('p', { role: 'status' }, statusLine),
           !detailPending && state === 'unbound' && !published && h('p', null, t('publishFirst')),
           connection?.at && h('p', null, refreshLabel(t, connection.at)),
-          bound &&
-            h(EmployeePlugins, {
-              key: selectedId,
-              t,
-              profile,
-              employee: selected,
-              busy,
-              detailPending,
-              run,
-              onUnbound: clearUnverifiedBinding,
-            }),
         )
       return h(
         'section',
@@ -1921,21 +2690,18 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(consoleNs, consoleDictionaries), 'DingTalk console translations')
         const consoleT = ctx.locale.bind(consoleNs)
-        ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: 'dsh-dingtalk', locale: consoleNs }, ConsolePage),
-        )
-        ctx.slots.inject('sidebar.panellist', () =>
-          ctx.slots.register(
-            {
-              name: 'sidebar.panellist',
-              id: 'dsh-dingtalk',
-              order: 20,
-              label: () => consoleT('nav'),
-              locale: consoleNs,
-            },
-            ConsoleIcon,
-          ),
-        )
+        for (const [id, label, order, Page, Icon] of [
+          ['dsh-dingtalk', 'nav', 20, ConsolePage, ConsoleIcon],
+          ['dsh-dingtalk-connected-employees', 'connectedNav', 21, ConnectedEmployeesPage, ConnectedEmployeesIcon],
+        ]) {
+          ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: id, locale: consoleNs }, Page))
+          ctx.slots.inject('sidebar.panellist', () =>
+            ctx.slots.register(
+              { name: 'sidebar.panellist', id, order, label: () => consoleT(label), locale: consoleNs },
+              Icon,
+            ),
+          )
+        }
         ctx.effect(() => ctx.locale.register(ns, dictionaries), 'DingTalk settings translations')
         const t = ctx.locale.bind(ns)
         ctx.slots.inject('settings.section', () =>

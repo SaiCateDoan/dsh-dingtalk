@@ -329,6 +329,37 @@ test('status and stop only address matching DSH bindings, and stop verifies supe
   assert.equal(calls.at(-1)[2], 'detail')
 })
 
+test('restart reports the known lease rejection without retrying or forwarding CLI errors', async () => {
+  const message = '旧宿主实例未精确确认释放，保留隔离标记'
+  let failure = { ok: false, error: { type: 'internal', message, detail: sensitive } }
+  const { calls, fetch } = fake((args) => {
+    if (args[2] === 'list') {
+      return { ok: true, data: { items: [{ agentUuid, channel: 'dsh', dwsProfile: 'corp:employee-slot' }] } }
+    }
+    if (args[2] === 'detail') {
+      return {
+        success: true,
+        data: { agentUuid, supervisorUserId: 'owner', type: 'local_agent', snapshot: 'published' },
+      }
+    }
+    if (args.includes('--dry-run')) return { ok: true, dry_run: true }
+    return failure
+  })
+  const restart = () => fetch(employee('restart', { agentUuid, confirm: true }))
+  await check(await restart(), 409, { error: 'previous_host_release_unconfirmed' })
+  assert.deepEqual(
+    calls.slice(1).map((args) => args[2]),
+    ['list', 'detail', 'restart', 'restart'],
+  )
+  for (const error of [
+    { type: 'internal', message: `${message}: ${sensitive}` },
+    { type: 'network', message },
+  ]) {
+    failure = { ok: false, error }
+    await check(await restart(), 502, { error: 'outcome_unknown' })
+  }
+})
+
 test('failed previews and DWS command errors never leak raw JSON or run a later write', async () => {
   for (const preview of [
     undefined,

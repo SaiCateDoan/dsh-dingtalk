@@ -1,3 +1,4 @@
+import type { DigitalEmployeePublicIdentity } from './digital-employee-identity.js'
 import type { InboundMessage } from './stream.js'
 
 export interface DigitalEmployeeEvent {
@@ -17,6 +18,7 @@ export interface DigitalEmployeeInbound {
   event: DigitalEmployeeEvent
   message: InboundMessage
   scopeKey: string
+  identity: DigitalEmployeePublicIdentity
 }
 
 export interface DigitalEmployeeReplyResult {

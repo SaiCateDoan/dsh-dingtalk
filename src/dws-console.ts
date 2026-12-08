@@ -3,6 +3,18 @@ import { createHash } from 'node:crypto'
 import { delimiter, isAbsolute, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { digitalEmployeePluginId, type DigitalEmployeePluginSettings } from './digital-employee-plugins.js'
+import {
+  MemoryError,
+  memoryKinds,
+  isMemoryId,
+  isMemoryText,
+  isMemoryTitle,
+  isMemoryQuery,
+  isMemoryOffset,
+  isFactLimit,
+  type DigitalEmployeeMemory,
+  type MemoryKind,
+} from './digital-employee-memory.js'
 
 const base = '/api/dsh-dingtalk/dws'
 export const dwsStatusPath = `${base}/status`
@@ -33,8 +45,16 @@ type Action =
   | 'restart'
   | 'listPlugins'
   | 'setPlugins'
+  | 'memory.list'
+  | 'memory.save'
+  | 'memory.delete'
+  | 'memory.config'
 const isMutation = (action: Action) =>
-  action !== 'list' && action !== 'audience' && action !== 'status' && action !== 'listPlugins'
+  action !== 'list' &&
+  action !== 'audience' &&
+  action !== 'status' &&
+  action !== 'listPlugins' &&
+  action !== 'memory.list'
 type Plan = {
   action: Action
   profile: string
@@ -43,6 +63,15 @@ type Plan = {
   pageSize?: number
   pluginIds?: string[]
   version?: string
+  memory?: {
+    kind?: MemoryKind
+    id?: string
+    text?: string
+    title?: string
+    query?: string
+    offset?: number
+    limit?: number
+  }
 }
 type Account = { profile: string; corpName?: string; userName?: string; current?: boolean }
 
@@ -55,6 +84,7 @@ type ErrorCode =
   | 'busy'
   | 'not_bound'
   | 'plugins_changed'
+  | 'previous_host_release_unconfirmed'
   | 'outcome_unknown'
 class Refusal extends Error {
   constructor(
@@ -183,6 +213,47 @@ function plan(input: unknown): Plan {
       if (departments.length) args.push(`--dept-ids=${departments.join(',')}`)
       return { ...result, action, agentUuid }
     }
+    case 'memory.list':
+    case 'memory.save':
+    case 'memory.delete':
+    case 'memory.config': {
+      const keys = [...common, 'agentUuid']
+      if (!id(row.agentUuid)) throw invalid()
+      const base = { ...result, action, agentUuid: row.agentUuid }
+      if (action === 'memory.config') {
+        exactKeys(row, [...keys, 'limit', 'confirm'])
+        confirm(row.confirm)
+        if (!isFactLimit(row.limit)) throw invalid()
+        return { ...base, memory: { limit: row.limit } }
+      }
+      if (!memoryKinds.has(row.kind)) throw invalid()
+      const kind = row.kind as MemoryKind
+      keys.push('kind')
+      if (action === 'memory.list') {
+        exactKeys(row, [...keys, 'query', 'offset'])
+        if (
+          (row.query !== undefined && !isMemoryQuery(row.query)) ||
+          (row.offset !== undefined && !isMemoryOffset(row.offset))
+        )
+          throw invalid()
+        return { ...base, memory: { kind, query: row.query, offset: row.offset } }
+      }
+      if (row.id !== undefined && !isMemoryId(row.id)) throw invalid()
+      if (action === 'memory.delete') {
+        exactKeys(row, [...keys, 'id', 'confirm'])
+        confirm(row.confirm)
+        if (!isMemoryId(row.id)) throw invalid()
+        return { ...base, memory: { kind, id: row.id } }
+      }
+      exactKeys(row, [...keys, 'id', 'title', 'text'])
+      if (
+        !isMemoryText(row.text) ||
+        (kind === 'user' && !row.id) ||
+        (kind === 'business' ? !isMemoryTitle(row.title) : row.title !== undefined)
+      )
+        throw invalid()
+      return { ...base, memory: { kind, id: row.id, title: row.title as string | undefined, text: row.text } }
+    }
     case 'listPlugins':
     case 'setPlugins': {
       const mutation = action === 'setPlugins'
@@ -221,6 +292,13 @@ function plan(input: unknown): Plan {
     default:
       throw invalid()
   }
+}
+
+function isReleaseRefusal(value: unknown): boolean {
+  const row = record(value)
+  const error = record(row?.error)
+  // v1.0.71 lacks a dedicated error code. Match only the exact known failure, never expose CLI text.
+  return row?.ok === false && error?.type === 'internal' && error.message === '旧宿主实例未精确确认释放，保留隔离标记'
 }
 
 function runDws(args: readonly string[], signal: AbortSignal): Promise<unknown> {
@@ -268,10 +346,24 @@ function runDws(args: readonly string[], signal: AbortSignal): Promise<unknown> 
         windowsHide: true,
         shell: false,
       },
-      (error, stdout) => {
-        // Ignore stderr and never surface the spawn error: both can contain credentials or argv.
+      (error, stdout, stderr) => {
+        // Never surface raw CLI output or spawn errors: they may contain credentials or argv.
         if (error) {
-          reject((error as NodeJS.ErrnoException).code === 'ENOENT' ? new Refusal('unavailable', 503) : failed())
+          // DWS v1.0.71 uses exit 5 for this refusal, without a machine-readable subcode.
+          if (error.code === 5 && args[0] === 'dingtalk-tag' && args[1] === 'connect' && args[2] === 'restart') {
+            for (const output of [stdout, stderr]) {
+              try {
+                const result: unknown = JSON.parse(output)
+                if (isReleaseRefusal(result)) {
+                  resolve(result)
+                  return
+                }
+              } catch {
+                // Non-JSON or incomplete output does not establish the result.
+              }
+            }
+          }
+          reject(error.code === 'ENOENT' ? new Refusal('unavailable', 503) : failed())
           return
         }
         try {
@@ -414,33 +506,85 @@ async function requireLocalBinding(run: Runner, plan: Plan, signal: AbortSignal)
     bindingProfile.split(':')[0] !== plan.profile.split(':')[0]
   )
     throw new Refusal('not_bound', 409)
-  if (['stop', 'restart', 'listPlugins', 'setPlugins'].includes(plan.action)) {
-    // Local bindings identify the employee account, not the supervisor. For stop, verify
-    // ownership against the published employee in the explicitly selected supervisor account.
-    const detail = resultRecord(
-      await run(
-        [
-          'dingtalk-tag',
-          'manage',
-          'detail',
-          '--snapshot=published',
-          `--agent-uuid=${plan.agentUuid}`,
-          `--profile=${plan.profile}`,
-        ],
-        signal,
-      ),
-    )
-    const data = record(detail.data)
-    if (
-      detail.success !== true ||
-      data?.agentUuid !== plan.agentUuid ||
-      data?.snapshot !== 'published' ||
-      data?.type !== 'local_agent' ||
-      data?.supervisorUserId !== plan.profile.split(':')[1]
-    )
-      throw new Refusal('not_bound', 409)
+  if (['stop', 'restart', 'listPlugins', 'setPlugins'].includes(plan.action) || plan.memory) {
+    if (!(await publishedSupervisor(run, plan.profile, plan.agentUuid!, signal))) throw new Refusal('not_bound', 409)
   }
   return binding
+}
+
+async function publishedSupervisor(run: Runner, selector: string, agentUuid: string, signal: AbortSignal) {
+  // The local binding identifies the employee account, not the supervisor.
+  const detail = resultRecord(
+    await run(
+      [
+        'dingtalk-tag',
+        'manage',
+        'detail',
+        '--snapshot=published',
+        `--agent-uuid=${agentUuid}`,
+        `--profile=${selector}`,
+      ],
+      signal,
+    ),
+  )
+  const data = record(detail.data)
+  return detail.success === true &&
+    data?.agentUuid === agentUuid &&
+    data?.snapshot === 'published' &&
+    data?.type === 'local_agent' &&
+    data?.supervisorUserId === selector.split(':')[1]
+    ? data
+    : undefined
+}
+
+function boundState(row: RecordValue) {
+  return (
+    profile(row.dwsProfile) &&
+    Number.isSafeInteger(row.bindingRevision ?? 0) &&
+    Number(row.bindingRevision ?? 0) >= 0 &&
+    (row.bindingState === undefined || row.bindingState === 'bound') &&
+    (row.serverBindingState === undefined || row.serverBindingState === 'bound')
+  )
+}
+
+async function listConnected(run: Runner, signal: AbortSignal) {
+  const result = resultRecord(await run(['dingtalk-tag', 'connect', 'list'], signal))
+  const items = record(result.data)?.items
+  if (result.ok !== true || !Array.isArray(items)) throw failed()
+  const byId = new Map<string, RecordValue | null>()
+  for (const value of items) {
+    const row = record(value)
+    if (row && id(row.agentUuid)) byId.set(row.agentUuid, byId.has(row.agentUuid) ? null : row)
+  }
+  const next = byId.entries()
+  const bindings = [...byId.values()].some((row) => row?.channel === 'dsh' && boundState(row))
+  if (!bindings) return { employees: [] }
+  const roster = await accounts(run, signal)
+  const employees: { agentUuid: string; profile: string; name?: string; status?: string }[] = []
+  await Promise.all(
+    Array.from({ length: Math.min(byId.size, 4) }, async () => {
+      for (const [agentUuid, row] of next) {
+        if (row?.channel !== 'dsh' || !boundState(row) || !profile(row.dwsProfile)) continue
+        const tenant = row.dwsProfile.split(':')[0]
+        for (const account of roster) {
+          signal.throwIfAborted()
+          if (account.profile.split(':')[0] !== tenant) continue
+          const data = await publishedSupervisor(run, account.profile, agentUuid, signal).catch(() => undefined)
+          signal.throwIfAborted()
+          if (!data) continue
+          employees.push({
+            agentUuid,
+            profile: account.profile,
+            name: displayText(data.name ?? record(data.digitalTagEmployeeProfile)?.name, 30),
+            status: allowedStatus(row.runtimeState ?? row.status),
+          })
+          break
+        }
+      }
+    }),
+  )
+  employees.sort((a, b) => a.agentUuid.localeCompare(b.agentUuid))
+  return { employees }
 }
 
 async function employee(run: Runner, plan: Plan, signal: AbortSignal) {
@@ -463,10 +607,16 @@ async function employee(run: Runner, plan: Plan, signal: AbortSignal) {
   // enforces a process timeout, and unverified writes are explicitly reported as unknown.
   let raw: RecordValue
   try {
-    raw = resultRecord(await run(args, isMutation(action) ? new AbortController().signal : signal))
+    const result = await run(args, isMutation(action) ? new AbortController().signal : signal)
+    if (action === 'restart' && isReleaseRefusal(result)) throw new Refusal('previous_host_release_unconfirmed', 409)
+    raw = resultRecord(result)
     return projectEmployeeResult(raw, plan)
   } catch (error) {
-    if (!isMutation(action) || (error instanceof Refusal && error.code === 'unavailable')) throw error
+    if (
+      !isMutation(action) ||
+      (error instanceof Refusal && (error.code === 'unavailable' || error.code === 'previous_host_release_unconfirmed'))
+    )
+      throw error
     throw new Refusal('outcome_unknown', 502)
   }
 }
@@ -505,6 +655,7 @@ export function createDwsConsoleHandler(
   run: Runner = runDws,
   lifetime?: AbortSignal,
   employeePlugins?: DigitalEmployeePluginSettings,
+  employeeMemory?: DigitalEmployeeMemory,
 ) {
   let active = 0
   let writing = false
@@ -550,12 +701,36 @@ export function createDwsConsoleHandler(
         await requireAccount(run, row.profile, signal)
         return json(200, { profile: row.profile, ...(await authStatus(run, signal, row.profile)) })
       }
+      const row = record(body)
+      if (row?.action === 'listConnected') {
+        exactKeys(row, ['action'])
+        return json(200, await listConnected(run, signal))
+      }
       const command = plan(body)
       signal.throwIfAborted()
       if (isMutation(command.action)) {
         if (writing) throw new Refusal('busy', 409)
         // Do not queue mutations or automatically repeat writes with an unknown outcome.
         writing = writeHeld = true
+      }
+      if (command.memory) {
+        if (!employeeMemory) throw new Refusal('unavailable', 503)
+        await requireAccount(run, command.profile, signal)
+        const binding = await requireLocalBinding(run, command, signal)
+        if (!binding || !boundState(binding)) throw new Refusal('not_bound', 409)
+        signal.throwIfAborted()
+        const uuid = command.agentUuid!
+        const { kind, id, title, text, query, offset, limit } = command.memory
+        switch (command.action) {
+          case 'memory.list':
+            return json(200, await employeeMemory.list(uuid, kind!, query, offset))
+          case 'memory.save':
+            return json(200, await employeeMemory.save(uuid, kind!, { id, title, text: text! }))
+          case 'memory.delete':
+            return json(200, await employeeMemory.delete(uuid, kind!, id!))
+          case 'memory.config':
+            return json(200, await employeeMemory.configure(uuid, limit!))
+        }
       }
       if (command.action === 'listPlugins' || command.action === 'setPlugins') {
         await requireAccount(run, command.profile, signal)
@@ -586,6 +761,7 @@ export function createDwsConsoleHandler(
       }
       return json(200, await employee(run, command, signal))
     } catch (error) {
+      if (error instanceof MemoryError) return json(error.code === 'invalid' ? 400 : 404, { error: error.code })
       const failure = error instanceof Refusal ? error : failed()
       return json(failure.status, { error: failure.code })
     } finally {
@@ -606,14 +782,18 @@ interface Connection {
   }
 }
 
-export function registerDwsConsole(ctx: Context, employeePlugins?: DigitalEmployeePluginSettings): void {
+export function registerDwsConsole(
+  ctx: Context,
+  employeePlugins?: DigitalEmployeePluginSettings,
+  employeeMemory?: DigitalEmployeeMemory,
+): void {
   const entry = (ctx.fiber as unknown as { entry?: unknown } | undefined)?.entry
   if (!entry) return
   void ctx.inject(['connection'], (consoleCtx) => {
     const { connection } = consoleCtx as unknown as { connection: Connection }
     const lifetime = new AbortController()
     consoleCtx.effect(() => () => lifetime.abort(), 'dingtalk dws console requests')
-    const fetch = createDwsConsoleHandler(undefined, lifetime.signal, employeePlugins)
+    const fetch = createDwsConsoleHandler(undefined, lifetime.signal, employeePlugins, employeeMemory)
     connection.fetch.register({ path: dwsStatusPath, methods: ['GET'], requestBody: 'buffered', fetch })
     connection.fetch.register({ path: dwsAccountsPath, methods: ['GET'], requestBody: 'buffered', fetch })
     connection.fetch.register({ path: dwsAuthStatusPath, methods: ['POST'], requestBody: 'streaming', fetch })
