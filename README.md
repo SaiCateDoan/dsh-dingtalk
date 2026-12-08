@@ -8,6 +8,21 @@ Connect local [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness
 
 Node.js `^22.19.0 || >=24.0.0` is required. The bot works only while local `dsh web` is running and the computer is online; it does not keep running in the cloud after sleep, network loss, or process exit.
 
+## Differences from upstream (digital employees)
+
+This branch builds on upstream [`DingTalk-Real-AI/dsh-dingtalk`](https://github.com/DingTalk-Real-AI/dsh-dingtalk). The bot channel, setup flow, CLI contract and the existing A2UI approval/question behavior stay as upstream; the changes concentrate on digital employees, which upstream ships as a text MVP.
+
+- **DingTalk console**: sign in with a DWS account (device authorization included) from the DingTalk page in DSH Web, then create, scope, publish, bind and stop employees. The connected-employees page manages their memory and plugins.
+- **Employee memory**: user memory shared per organization and DingTalk identity, searchable fact memory with a per-employee cap and oldest-first eviction, and business-process skills loaded under a stable `dingtalk-workflow-…` name. Chat uses `dingtalk_employee_memory` on demand instead of archiving every message.
+- **Per-employee DSH plugins**: an administrator installs trusted capability packages, then assigns them per employee. Nothing is enabled by default, and a change applies from the next task.
+- **Employee output**: `send_dingtalk_message` posts several messages to the source chat during a task; `send_dingtalk_chart` covers bar, line and pie charts plus local DWS presets; `send_dingtalk_card` accepts custom A2UI cards. Business preset cards come from a separate bundle.
+- **Business events**: operator todo creation, primary-calendar changes and approval-task creation can be enabled per employee under the employee's own DWS identity. Only normalized metadata reaches the model, and notices go to the bound operator.
+- **Per-employee lifecycle**: separate lease, subscription process, queue, agent and audit. Terminal and process-group signals drain before release; a guard left by an abnormal exit is cleared on restart only with an exactly matching local stop receipt, and otherwise stays blocked.
+- **Send governance**: a configurable per-task send limit (12 by default) with an in-chat notice at the limit, plus one idempotent retry when DWS rate-limits the quote lookup (`430104`). A still-limited reply is reported as not sent instead of failing the connection.
+- **Sessions and credentials**: after a host restart an employee session continues only when the local audit and host session records verify it, and fails closed otherwise. Tokens, auth codes and client secrets stay in the local DWS.
+
+See the [digital employee channel documentation](docs/digital-employees.md) (Chinese) for access, fail-closed boundaries and joint acceptance requirements.
+
 ## AI Native setup (recommended)
 
 An AI agent can inspect the setup plan, execute explicitly approved non-secret steps, and resume from a checkpoint. QR URLs, Client Secrets, and plaintext `/bind` codes are excluded from machine JSON and checkpoints and are assigned to a separate terminal handoff that you operate yourself.
