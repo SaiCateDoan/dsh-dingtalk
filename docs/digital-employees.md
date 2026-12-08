@@ -131,7 +131,7 @@ DSH 同时排空 stdout/stderr，只有 ready 行匹配 `^\[event\] ready(?:\s|$
 }
 ```
 
-启动探测必须满足 `capabilities.chatDelivery=true`，缺少时拒绝启动并提示升级 DWS。回复使用 `chat +messages-reply`，主管私聊使用 `chat +messages-send --open-dingtalk-id <固定主管>`；正文参数为 `-`，配合 `--body-stdin --wait-delivery --employee-context <绑定 JSON>`。绑定上下文包含 agentUuid、channel、bindingRevision，DWS 在发送前重新核对 bound/running 状态和固定主管。connect 已授权的宿主传 `--yes`，chat 自身的确认规则保持生效。`dingtalk-tag channel reply` 和 `channel operator-private` 已删除，双方须配套升级。chat 支持当前直接回执与成功 envelope。发送失败或状态未知均不切换入口重发。`--allowed-users` 控制入站触发权限，不能代替固定主管。正文不会进入 argv、环境变量、配置、日志、运行状态或测试快照。回复结果必须回传 `openMessageId`、`conversationId`、`deliveryStatus` 和原幂等键。`deliveryStatus: unknown` 不自动重发，避免重复消息。
+启动探测必须满足 `capabilities.chatDelivery=true`，缺少时拒绝启动并提示升级 DWS。回复使用 `chat +messages-reply`，主管私聊使用 `chat +messages-send --open-dingtalk-id <固定主管>`；正文参数为 `-`，配合 `--body-stdin --wait-delivery --employee-context <绑定 JSON>`。绑定上下文包含 agentUuid、channel、bindingRevision，DWS 在发送前重新核对 bound/running 状态和固定主管。connect 已授权的宿主传 `--yes`，chat 自身的确认规则保持生效。`dingtalk-tag channel reply` 和 `channel operator-private` 已删除，双方须配套升级。chat 支持当前直接回执与成功 envelope。发送失败或状态未知均不切换入口重发。仅当 DWS 确认是在引用回复的发送前查询阶段遇到 `430104` 限流时，等待后用原幂等键尝试一次；仍限流则标记为未发送，不把员工连接标记为故障。`--allowed-users` 控制入站触发权限，不能代替固定主管。正文不会进入 argv、环境变量、配置、日志、运行状态或测试快照。回复结果必须回传 `openMessageId`、`conversationId`、`deliveryStatus` 和原幂等键。`deliveryStatus: unknown` 不自动重发，避免重复消息。
 
 ### 回执超时的 IM 故障提示
 

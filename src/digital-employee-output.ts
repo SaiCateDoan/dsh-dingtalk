@@ -1,6 +1,6 @@
 import { DEFAULT_SEND_ATTEMPT_LIMIT } from './config.js'
 import type { HostAgent, HostToolDefinition } from './host.js'
-import type { DwsDigitalEmployeeReplySink } from './digital-employee-reply-sink.js'
+import { isReplyLookupLimited, type DwsDigitalEmployeeReplySink } from './digital-employee-reply-sink.js'
 import type { DigitalEmployeeEvent } from './digital-employee-types.js'
 import { buildDigitalEmployeeChart, sendBuiltDigitalEmployeeCard } from './digital-employee-chart.js'
 import {
@@ -251,7 +251,7 @@ export class DigitalEmployeeOutput {
               status = 'accepted'
             } else {
               const result = event
-                ? await this.options.sink.reply(event, agent.id, text as string, `message_tool_${sequence}`)
+                ? await this.options.sink.reply(event, agent.id, text as string, `message_tool_${sequence}`, signal)
                 : await this.options.sink.operatorPrivate(
                     text as string,
                     'business_notification',
@@ -260,9 +260,10 @@ export class DigitalEmployeeOutput {
               if (result.deliveryStatus !== 'delivered') throw new Error('delivery_unknown')
               status = 'delivered'
             }
-          } catch {
+          } catch (error) {
             active.uncertain = true
             await audit('failed')
+            if (isReplyLookupLimited(error)) throw new Error('dingtalk_reply_lookup_rate_limited_not_sent')
             throw new Error('dingtalk_output_failed_or_unknown_no_retry')
           } finally {
             // The serialized send that consumes the last slot owns the notice, even if that send fails.

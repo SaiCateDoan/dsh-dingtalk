@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { DigitalEmployeeAuditFields } from './digital-employee-audit.js'
 import type { DigitalEmployeeLedger } from './digital-employee-ledger.js'
 import type { DigitalEmployeeConfig } from './setup-state.js'
@@ -11,24 +12,43 @@ class DwsCommandError extends Error {
   constructor(
     code: number | null,
     readonly deliveryUnknown: boolean,
+    readonly replyLookupLimited: boolean,
   ) {
-    super(`dws_exit_${code ?? 'unknown'}`)
+    super(replyLookupLimited ? 'dingtalk_reply_lookup_rate_limited_not_sent' : `dws_exit_${code ?? 'unknown'}`)
   }
 }
 
-// 仅信任当前 DWS 的结构化分类，不保留或传播服务端自由文本。
-function isDeliveryUnknown(stderr: string): boolean {
+export function isReplyLookupLimited(error: unknown): boolean {
+  return error instanceof DwsCommandError && error.replyLookupLimited
+}
+
+// Only exact structured DWS fields are used; upstream text is never logged or relayed.
+function classifyDwsError(stderr: string, exitCode: number | null, args: string[]) {
+  let error
   try {
-    const envelope = JSON.parse(stderr)
-    const error = envelope?.error
-    return (
+    error = JSON.parse(stderr)?.error
+  } catch {
+    // Unknown or mixed output is not evidence that a send is safe to retry.
+  }
+  return {
+    deliveryUnknown:
+      exitCode === 5 &&
       error?.code === 5 &&
       error.category === 'internal' &&
       error.reason === 'delivery_unknown' &&
-      error.retryable === false
-    )
-  } catch {
-    return false
+      error.retryable === false,
+    // In ordinary DWS quote reply with --wait-delivery, the only unwrapped IM
+    // call is the source lookup. Writes use chat; receipt failures are wrapped.
+    replyLookupLimited:
+      args[3] === '+messages-reply' &&
+      args.includes('--wait-delivery') &&
+      exitCode === 1 &&
+      error?.code === 1 &&
+      error.category === 'api' &&
+      error.reason === 'business_error' &&
+      error.operation === 'tools/call' &&
+      error.server_key === 'im' &&
+      error.server_error_code === '430104',
   }
 }
 
@@ -61,6 +81,7 @@ export interface DigitalEmployeeReplySink {
     sessionId: string,
     text: string,
     purpose?: string,
+    signal?: AbortSignal,
   ): Promise<DigitalEmployeeReplyResult>
   operatorPrivate(text: string, operationType: string): Promise<DigitalEmployeeReplyResult>
 }
@@ -110,9 +131,10 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
     sessionId: string,
     text: string,
     purpose = 'reply',
+    signal?: AbortSignal,
   ): Promise<DigitalEmployeeReplyResult> {
     // 等待整个处理链，避免原命令结束到通知启动之间被 drain 或后续消息越过。
-    const operation = this.trackCall(this.runReply(event, sessionId, text, purpose))
+    const operation = this.trackCall(this.runReply(event, sessionId, text, purpose, signal))
     this.trackPendingReply(event.conversationId, operation)
     void operation.finally(() => this.untrackPendingReply(event.conversationId, operation)).catch(() => undefined)
     return operation
@@ -147,12 +169,36 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
     sessionId: string,
     text: string,
     purpose: string,
+    signal?: AbortSignal,
   ): Promise<DigitalEmployeeReplyResult> {
     const key = idempotencyKey(this.options.employee, event, purpose)
+    const args = this.replyArgs(event, key)
     let result: unknown
     try {
-      result = await this.execJson(this.replyArgs(event, key), text)
+      signal?.throwIfAborted()
+      try {
+        result = await this.execJson(args, text)
+      } catch (error) {
+        if (!(error instanceof DwsCommandError) || !error.replyLookupLimited || purpose === 'output_limit_notice')
+          throw error
+        await delay(1500, undefined, { signal })
+        signal?.throwIfAborted()
+        result = await this.execJson(args, text)
+      }
     } catch (error) {
+      // A proven read-only rejection does not make the subscription unhealthy.
+      if (error instanceof DwsCommandError && error.replyLookupLimited) {
+        await this.audit({
+          eventId: event.eventId,
+          sessionId,
+          operationType: purpose,
+          status: 'failed',
+          failureCode: 'reply_lookup_rate_limited_not_sent',
+        })
+        throw error
+      }
+      if (signal?.aborted && (error === signal.reason || (error instanceof Error && error.name === 'AbortError')))
+        throw error
       this.options.onFailure('reply_failed')
       if (purpose !== 'output_limit_notice' && error instanceof DwsCommandError && error.deliveryUnknown) {
         await this.notifyDeliveryUnknown(event, sessionId)
@@ -462,14 +508,12 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
       child.once('error', () => reject(new Error('dws_spawn_failed')))
       child.once('close', (code) => {
         if (code !== 0) {
-          reject(
-            new DwsCommandError(
-              code,
-              code === 5 &&
-                stderrBytes <= MAX_JSON_OUTPUT_BYTES &&
-                isDeliveryUnknown(Buffer.concat(stderrChunks).toString('utf8')),
-            ),
+          const classification = classifyDwsError(
+            stderrBytes <= MAX_JSON_OUTPUT_BYTES ? Buffer.concat(stderrChunks).toString('utf8') : '',
+            code,
+            args,
           )
+          reject(new DwsCommandError(code, classification.deliveryUnknown, classification.replyLookupLimited))
           return
         }
         try {

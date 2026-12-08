@@ -51,10 +51,14 @@ test('message tool sends multiple replies only on the active trusted route', asy
   await assert.rejects(tool.execute({ text: 'spoof' }, { ...exec, agent: {} }), /route_unavailable/)
   await tool.execute({ text: 'progress' }, exec)
   await tool.execute({ text: 'done' }, exec)
-  assert.deepEqual(calls, [
-    ['reply', event, agent.id, 'progress', 'message_tool_1'],
-    ['reply', event, agent.id, 'done', 'message_tool_2'],
-  ])
+  assert.deepEqual(
+    calls.map((call) => call.slice(0, 5)),
+    [
+      ['reply', event, agent.id, 'progress', 'message_tool_1'],
+      ['reply', event, agent.id, 'done', 'message_tool_2'],
+    ],
+  )
+  assert.ok(calls.every((call) => call[5] instanceof AbortSignal && !call[5].aborted))
   unbind()
   await assert.rejects(tool.execute({ text: 'late' }, exec), /route_unavailable/)
   output.bind(agent, { businessEventId: 'business:event' })
@@ -92,7 +96,7 @@ test('only send attempts use the task quota; concurrent calls share it and a new
   const blocked = assert.rejects(text.execute({ text: 'second' }, exec), /dingtalk_output_limit/)
   await Promise.all([sent, blocked])
   assert.deepEqual(
-    calls.map((call) => call.at(-1)),
+    calls.map((call) => call[4]),
     ['message_tool_1', 'output_limit_notice'],
   )
   assert.equal(calls[1][1], event)
@@ -109,7 +113,7 @@ test('only send attempts use the task quota; concurrent calls share it and a new
   await assert.rejects(text.execute({ text: 'failed attempt' }, exec), /dingtalk_output_failed_or_unknown/)
   await assert.rejects(text.execute({ text: 'blocked' }, exec), /dingtalk_output_limit/)
   assert.deepEqual(
-    calls.slice(2).map((call) => call.at(-1)),
+    calls.slice(2).map((call) => call[4]),
     ['message_tool_1', 'output_limit_notice'],
   )
   await output.close()

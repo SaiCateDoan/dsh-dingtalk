@@ -144,23 +144,33 @@ test('本地联合验收：DSH → 实际 DWS → 受控 MCP', { skip: !process.
     if (name) calls.push({ name, args: rpc.params.arguments })
     if (name === 'list_messages_by_ids') {
       if (scenario === 'change-binding') await saveBinding({ bindingRevision: 8 })
-      value = {
-        result: [
-          {
-            openMessageId: event.messageId,
-            openConversationId: scenario === 'wrong-conversation' ? 'other' : event.conversationId,
-            senderOpenDingTalkId: employee.operatorOpenDingTalkId,
-          },
-        ],
-      }
+      value =
+        (scenario === 'lookup-limited' && calls.filter((c) => c.name === name).length === 1) ||
+        scenario === 'lookup-still-limited'
+          ? { success: false, errorCode: '430104', errorMsg: '操作频繁，请稍后再试' }
+          : {
+              result: [
+                {
+                  openMessageId: event.messageId,
+                  openConversationId: scenario === 'wrong-conversation' ? 'other' : event.conversationId,
+                  senderOpenDingTalkId: employee.operatorOpenDingTalkId,
+                },
+              ],
+            }
     } else if (name === 'send_personal_message') {
-      value = { openTaskId: 'fixture-send-task' }
+      value =
+        scenario === 'send-limited'
+          ? { success: false, errorCode: '430104', errorMsg: '操作频繁，请稍后再试' }
+          : { openTaskId: 'fixture-send-task' }
     } else if (name === 'query_message_send_status') {
-      value = {
-        openMessageId: 'fixture-sent',
-        openConversationId: event.conversationId,
-        sendStatus: scenario === 'unknown' ? 'PENDING' : 'SUCCESS',
-      }
+      value =
+        scenario === 'receipt-limited'
+          ? { success: false, errorCode: '430104', errorMsg: '操作频繁，请稍后再试' }
+          : {
+              openMessageId: 'fixture-sent',
+              openConversationId: event.conversationId,
+              sendStatus: scenario === 'unknown' ? 'PENDING' : 'SUCCESS',
+            }
     } else if (rpc.method === 'initialize') {
       res.setHeader('content-type', 'application/json')
       res.end(
@@ -211,7 +221,12 @@ test('本地联合验收：DSH → 实际 DWS → 受控 MCP', { skip: !process.
       else process.env[key] = before
     })
   }
-  const client = sink({ dwsCommand: process.env.DWS_JOINT_BINARY, dwsArgsPrefix: ['--token', 'joint-fixture-only'] })
+  const failures = []
+  const client = sink({
+    dwsCommand: process.env.DWS_JOINT_BINARY,
+    dwsArgsPrefix: ['--token', 'joint-fixture-only'],
+    onFailure: (code) => failures.push(code),
+  })
   await client.probe()
   for (const mode of [
     'reply',
@@ -222,10 +237,15 @@ test('本地联合验收：DSH → 实际 DWS → 受控 MCP', { skip: !process.
     'wrong-operator',
     'change-binding',
     'wrong-conversation',
+    'lookup-limited',
+    'lookup-still-limited',
+    'send-limited',
+    'receipt-limited',
   ]) {
     await t.test(mode, async () => {
       scenario = mode
       calls.length = 0
+      failures.length = 0
       await saveBinding()
       if (mode === 'stale') await saveBinding({ bindingRevision: 8 })
       if (mode === 'stopped') await saveBinding({ desiredState: 'stopped' })
@@ -234,11 +254,33 @@ test('本地联合验收：DSH → 实际 DWS → 受控 MCP', { skip: !process.
         mode === 'operator' || mode === 'wrong-operator'
           ? client.operatorPrivate('请求主管确认', mode)
           : client.reply(event, 'session', '联合验收回复', mode)
-      if (['stale', 'stopped', 'wrong-operator', 'change-binding', 'wrong-conversation'].includes(mode)) {
+      if (mode === 'lookup-still-limited') {
+        const before = failures.length
+        await assert.rejects(action(), /lookup_rate_limited_not_sent/)
+        assert.deepEqual(
+          calls.map((c) => c.name),
+          ['list_messages_by_ids', 'list_messages_by_ids'],
+        )
+        assert.equal(failures.length, before)
+      } else if (mode === 'send-limited' || mode === 'receipt-limited') {
+        await assert.rejects(action(), /dws_exit/)
+        assert.deepEqual(
+          calls.map((c) => c.name),
+          [
+            'list_messages_by_ids',
+            'send_personal_message',
+            ...(mode === 'receipt-limited' ? ['query_message_send_status'] : []),
+          ],
+        )
+      } else if (['stale', 'stopped', 'wrong-operator', 'change-binding', 'wrong-conversation'].includes(mode)) {
         await assert.rejects(action())
         assert.equal(calls.filter((c) => c.name === 'send_personal_message').length, 0)
       } else {
         const result = await action()
+        if (mode === 'lookup-limited') {
+          assert.equal(calls.filter((c) => c.name === 'list_messages_by_ids').length, 2)
+          assert.equal(failures.length, 0)
+        }
         assert.equal(result.deliveryStatus, mode === 'unknown' ? 'unknown' : 'delivered')
         assert.equal(result.openMessageId, 'fixture-sent')
         assert.equal(calls.filter((c) => c.name === 'send_personal_message').length, 1)
