@@ -5,7 +5,16 @@
  * serializes on that completion). Rendering lives in renderer.ts.
  */
 import { randomUUID } from 'node:crypto'
-import type { AgentHandle, HostAgent, AgentSetup, HostAgentRegistry, ImageBlock, TextBlock } from './host.js'
+import type {
+  AgentHandle,
+  HostAgent,
+  AgentSetup,
+  HostAgentRegistry,
+  HostSessionLogEvent,
+  ImageBlock,
+  SessionId,
+  TextBlock,
+} from './host.js'
 import { sessionId } from './host.js'
 import type { InboundContentPart, InboundMessage } from './stream.js'
 import type { JsonStore } from './jsonstore.js'
@@ -21,6 +30,11 @@ export interface TurnRenderer {
 export interface BridgeOptions {
   /** 数字员工不借用 Web UI 或其他 Channel 持有的运行实例。 */
   exclusiveOwnership?: boolean
+  /** Read a proven channel-only, completed prefix without borrowing the other writer. */
+  continueOwnedHistory?(
+    bound: SessionId,
+  ): Promise<{ seed: readonly HostSessionLogEvent[]; inheritedEventCount: number }>
+  recordContinuation?(child: SessionId, seed: readonly HostSessionLogEvent[]): Promise<void>
   cwd: string
   log(line: string): void
   /** Per-conversation model override store (set via /model use). */
@@ -119,9 +133,8 @@ export class Bridge {
     if (bound) {
       const running = this.agents.get(sessionId(bound))
       if (running) {
-        if (this.opts.exclusiveOwnership && this.owned.get(running.id)?.agent !== running)
-          throw new Error('session_owned_by_another_runtime')
-        return running
+        if (!this.opts.exclusiveOwnership || this.owned.get(running.id)?.agent === running) return running
+        return this.continueSession(conversationId, sessionId(bound), cwd, agentOptions, composition)
       }
       try {
         const handle = await this.agents.resume({
@@ -132,6 +145,14 @@ export class Bridge {
         this.opts.log(`resumed session ${bound} for conversation ${conversationId}`)
         return this.own(handle)
       } catch (err) {
+        if (this.opts.exclusiveOwnership) {
+          // A Web activation can win between get() and resume(). Never replace
+          // a bound employee session with an empty conversation on a resume error.
+          const winner = this.agents.get(sessionId(bound))
+          if (winner && this.owned.get(winner.id)?.agent !== winner)
+            return this.continueSession(conversationId, sessionId(bound), cwd, agentOptions, composition)
+          throw new Error('employee_session_resume_failed')
+        }
         this.opts.log(`resume ${bound} failed (${err instanceof Error ? err.message : err}); creating fresh`)
       }
     }
@@ -150,6 +171,43 @@ export class Bridge {
       `created session ${id} for conversation ${conversationId} (preset=${composition.agentPreset ?? 'none'})`,
     )
     return this.own(handle)
+  }
+
+  private async continueSession(
+    scope: string,
+    bound: SessionId,
+    cwd: string,
+    agentOptions: ReturnType<BridgeOptions['modelSelection']>,
+    composition: Awaited<ReturnType<BridgeOptions['compose']>>,
+  ): Promise<HostAgent> {
+    if (!this.opts.continueOwnedHistory) throw new Error('session_owned_by_another_runtime')
+    const continuation = await this.opts.continueOwnedHistory(bound)
+    const current = () => !this.closed && this.bindings.get(scope) === bound
+    if (!current()) throw new Error('employee_session_binding_changed')
+    const handle = await this.agents
+      .create({
+        sessionId: sessionId(randomUUID()),
+        ...continuation,
+        meta: { cwd, agentPreset: composition.agentPreset, isSeeded: true },
+        agentOptions,
+        setup: composition.setup,
+      })
+      .catch(() => {
+        throw new Error('employee_session_continuation_failed')
+      })
+    // Keep ownership tracked until disposal is confirmed, even if committing fails.
+    const agent = await this.own(handle)
+    try {
+      if (this.opts.recordContinuation) await this.opts.recordContinuation(agent.id, continuation.seed)
+      if (!current()) throw new Error('employee_session_binding_changed')
+      this.bindings.set(scope, agent.id)
+    } catch (error) {
+      await handle.dispose()
+      this.owned.delete(agent.id)
+      throw error
+    }
+    this.opts.log(`continued owned history from session ${bound} in ${agent.id}`)
+    return agent
   }
 
   private async own(handle: AgentHandle): Promise<HostAgent> {

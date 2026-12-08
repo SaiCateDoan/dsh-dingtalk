@@ -249,16 +249,25 @@ for (const preset of ['success', 'missing', 'resolve-failed']) {
       live.delete(first.id)
       rollback = true
       const beforeAttempts = attempts.length
-      assert.equal((await send(key)).length, 1)
+      assert.equal((await send(key)).length, digital ? 0 : 1)
       assert.equal(attempts[beforeAttempts].kind, 'resume')
+      if (digital) {
+        // A transient error must not clear the binding. The next delivery resumes the same ID.
+        assert.equal(attempts.length, beforeAttempts + 1)
+        assert.equal((await send(key))[0].agent.id, first.id)
+        assert.equal(attempts.at(-1).kind, 'resume')
+      }
       assert.notEqual(attempts[beforeAttempts].agent.ctx, attempts[beforeAttempts + 1].agent.ctx)
       assert.ok(followups.at(-1).agent)
       if (preset === 'success') {
         live.delete(followups.at(-1).agent.id)
         mountFails = true
+        const beforeMountFailure = attempts.length
         await send(key)
-        assert.equal(attempts.at(-2).kind, 'resume')
-        assert.equal(attempts.at(-1).kind, 'create')
+        assert.deepEqual(
+          attempts.slice(beforeMountFailure).map((a) => a.kind),
+          digital ? ['resume'] : ['resume', 'create'],
+        )
       }
     }
     assert.equal(mounted > 0, preset === 'success')

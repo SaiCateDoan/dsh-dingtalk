@@ -1,6 +1,6 @@
 /** Tiny persisted string-keyed map shared by bindings / model overrides. */
 import { randomUUID } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export class JsonStore<T> {
@@ -24,21 +24,32 @@ export class JsonStore<T> {
   }
 
   set(key: string, value: T): void {
-    this.map.set(key, value)
-    this.save()
+    const next = new Map(this.map).set(key, value)
+    this.save(next)
+    this.map = next
   }
 
   delete(key: string): void {
-    this.map.delete(key)
-    this.save()
+    const next = new Map(this.map)
+    next.delete(key)
+    this.save(next)
+    this.map = next
   }
 
-  private save(): void {
+  private save(next: Map<string, T>): void {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 })
     const temporary = `${this.file}.tmp.${process.pid}.${randomUUID()}`
-    writeFileSync(temporary, JSON.stringify(Object.fromEntries(this.map), null, 2), { mode: 0o600 })
-    chmodSync(temporary, 0o600)
-    renameSync(temporary, this.file)
-    chmodSync(this.file, 0o600)
+    try {
+      writeFileSync(temporary, JSON.stringify(Object.fromEntries(next), null, 2), { mode: 0o600, flag: 'wx' })
+      chmodSync(temporary, 0o600)
+      renameSync(temporary, this.file)
+    } catch (error) {
+      try {
+        unlinkSync(temporary)
+      } catch {
+        // Preserve the original write failure.
+      }
+      throw error
+    }
   }
 }

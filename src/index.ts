@@ -49,6 +49,7 @@ import { DwsDigitalEmployeeSource, type DigitalEmployeeInbound } from './digital
 import { DigitalEmployeeApprovalManager, DigitalEmployeeTextRenderer } from './digital-employee-renderer.js'
 import { employeeA2ui } from './digital-employee-a2ui.js'
 import { routeDigitalEmployeePreTask } from './digital-employee-routing.js'
+import { employeeContinuation, employeeContinuationDigest } from './digital-employee-session-recovery.js'
 import { BotReplySink } from './reply-sink.js'
 import { RobotStreamSource } from './inbound-source.js'
 import {
@@ -65,11 +66,26 @@ import type {
   HostDefaultModel,
   HostSession,
   HostSessionEvent,
+  HostSessionQuery,
 } from './host.js'
 
 export const name = 'dingtalk-channel'
 export const inject = ['agents', 'agentDefaultModel', 'credentials', 'llm']
 export { Config }
+
+function employeeTaskFailureCode(error: unknown): string {
+  const code = error instanceof Error ? error.message : undefined
+  switch (code) {
+    case 'session_owned_by_another_runtime':
+    case 'employee_session_resume_failed':
+    case 'employee_session_history_unverified':
+    case 'employee_session_binding_changed':
+    case 'employee_session_continuation_failed':
+      return code
+    default:
+      return 'employee_task_failed'
+  }
+}
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
   registerDingTalkSettings(ctx, config)
@@ -286,6 +302,7 @@ async function startDigitalEmployee(
             sessionId: bindings.get(input.scopeKey),
             operationType: 'task_end',
             status: 'failed',
+            failureCode: employeeTaskFailureCode(error),
           })
         } catch {
           // 审计自身不可用时保持 fail-closed；不创建第二次模型任务或回复重试。
@@ -386,6 +403,20 @@ async function startDigitalEmployee(
   })
   bridge = new Bridge(agents, renderer, bindings, {
     exclusiveOwnership: true,
+    continueOwnedHistory: (bound) =>
+      employeeContinuation(
+        (ctx as any).get?.('sessionQuery') as HostSessionQuery | undefined,
+        stateDir,
+        employee.agentUuid,
+        bound,
+      ),
+    recordContinuation: (child, seed) =>
+      replySink.audit({
+        sessionId: child,
+        operationType: 'session_continuation',
+        status: 'verified',
+        traceId: employeeContinuationDigest(seed),
+      }),
     cwd,
     log,
     modelOverrides,

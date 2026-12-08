@@ -129,6 +129,67 @@ test('Bridge 创建并持久化会话、注入消息且等待渲染完成', asyn
   assert.equal(completed, true)
 })
 
+test('员工旧 Agent 被占用时续接已验证历史，不借用或销毁原实例', async () => {
+  const message = { msgId: 'msg-1', conversationId: 'chat-1', text: 'fixture' }
+  for (const race of [false, true]) {
+    const bindings = new Map([['chat-1', 'old']])
+    const seed = [{ type: 'turn/end', seq: 0, time: 1, data: {} }]
+    let child,
+      presented,
+      disposed = 0
+    let occupied = !race
+    const old = { id: 'old', followup: () => assert.fail('foreign Agent must not receive inbound') }
+    const bridge = new Bridge(
+      {
+        get: (id) => (id === 'old' && occupied ? old : child?.id === id ? child : undefined),
+        resume: async () => {
+          occupied = true
+          throw new Error('writer collision')
+        },
+        create: async (options) => {
+          assert.equal(bindings.get('chat-1'), 'old')
+          assert.equal(options.seed, seed)
+          assert.equal(options.inheritedEventCount, 1)
+          assert.equal(options.meta.isSeeded, true)
+          child = { id: options.sessionId, followup: () => {} }
+          return {
+            agent: child,
+            dispose: async () => {
+              disposed++
+            },
+          }
+        },
+      },
+      {
+        onInbound: async (id) => {
+          presented = id
+        },
+      },
+      bindings,
+      {
+        exclusiveOwnership: true,
+        continueOwnedHistory: async (id) => {
+          assert.equal(id, 'old')
+          return { seed, inheritedEventCount: 1 }
+        },
+        cwd: '/workspace',
+        log() {},
+        modelOverrides: new Map(),
+        workspaceOverrides: new Map(),
+        modelSelection: () => undefined,
+        compose: async () => ({}),
+        onAgentMessage() {},
+      },
+    )
+    assert.equal(await bridge.process(message, 'chat-1'), child.id)
+    assert.equal(presented, child.id)
+    assert.equal(bindings.get('chat-1'), child.id)
+    assert.equal(await bridge.process(message, 'chat-1'), child.id)
+    assert.deepEqual(await bridge.close(), [child.id])
+    assert.equal(disposed, 1)
+  }
+})
+
 test('Bridge 按 richText 原始顺序将全部图片与文字一次性注入模型', async () => {
   const followups = []
   const agent = { id: '', followup: (message) => followups.push(message) }

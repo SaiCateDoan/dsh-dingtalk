@@ -187,7 +187,9 @@ export type AgentSetup = (
 /** Subset of the host `CreateAgentOptions`. */
 export interface CreateAgentOptions {
   readonly sessionId: SessionId
-  readonly meta?: { readonly cwd?: string; readonly agentPreset?: string }
+  readonly meta?: { readonly cwd?: string; readonly agentPreset?: string; readonly isSeeded?: true }
+  readonly seed?: readonly HostSessionLogEvent[]
+  readonly inheritedEventCount?: number
   readonly agentOptions?: AgentOptions
   readonly setup?: AgentSetup
 }
@@ -230,6 +232,27 @@ export interface HostAgentRegistry {
 /** The session a `session/event` dispatch concerns (subset). */
 export interface HostSession {
   readonly id: SessionId
+}
+
+/** Exact read-only cut from the installed Host session query service. */
+export interface HostSessionQuery {
+  observeSession(
+    id: SessionId,
+    options: { readonly projectionMode: 'none' },
+  ): Promise<
+    Disposable & {
+      readonly header: { readonly id: SessionId; readonly origin?: string }
+      readonly events: readonly HostSessionLogEvent[]
+      readonly inheritedEventCount: number
+    }
+  >
+}
+
+export interface HostSessionLogEvent {
+  readonly type: string
+  readonly seq: number
+  readonly time: number
+  readonly data: unknown
 }
 
 /** A durable session event from the `session/event` feed (subset; payload is event-specific). */
