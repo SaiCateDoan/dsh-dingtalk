@@ -182,6 +182,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
           !this.stopped
         ) {
           if (this.child) await this.terminateChild(this.child)
+          if (this.stopped) return
           this.cardsDisabled = true
           this.options.onCardUnavailable()
           this.options.log('a2ui subscription unavailable before delivery; using text interactions')
@@ -291,6 +292,7 @@ export class DwsDigitalEmployeeSource implements InboundSource {
     ]
     const child = spawn(command, args, {
       shell: false,
+      detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
       env: sanitizedDwsEnvironment(process.env),
     })

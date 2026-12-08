@@ -443,6 +443,7 @@ export class DwsDigitalEmployeeReplySink implements DigitalEmployeeControlSink {
     return new Promise((resolve, reject) => {
       const child = spawn(command, commandArgs, {
         shell: false,
+        detached: process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
         env: sanitizedDwsEnvironment(process.env),
       })

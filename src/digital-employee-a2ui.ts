@@ -34,6 +34,7 @@ export function employeeA2ui(
       if (signal.aborted) return reject(new Error('a2ui_aborted'))
       const child = spawn('dws', [...args, '--profile', employee.dwsProfile, '--format', 'json'], {
         // 机器调用不等待 CLI 更新检查，避免本地 Help 探测被联网检查拖到超时。
+        detached: process.platform !== 'win32',
         env: { ...sanitizedDwsEnvironment(process.env), DWS_NO_UPDATE_CHECK: '1' },
         stdio: ['ignore', 'pipe', 'pipe'],
       })

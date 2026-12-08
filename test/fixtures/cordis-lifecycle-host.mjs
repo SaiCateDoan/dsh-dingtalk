@@ -133,7 +133,7 @@ let robotEntered = false
 let robotStops = 0
 let code = 0
 try {
-  if (['reload', 'SIGTERM', 'SIGINT', 'owned-SIGTERM', 'owned-SIGINT'].includes(mode)) {
+  if (mode === 'reload' || /^(?:(?:owned|group)-)?SIG(?:TERM|INT)$/.test(mode)) {
     const bin = path.join(dir, 'bin')
     await mkdir(bin)
     await writeFile(path.join(bin, 'package.json'), JSON.stringify({ type: 'commonjs' }))
@@ -223,13 +223,13 @@ try {
       // 模拟宿主先销毁 Agent inbox；插件仍需等待幂等 handle.dispose，然后释放租约。
       await Promise.all(ownedHandles.map((handle) => handle.dispose()))
     }
-    const signal = mode.replace(/^owned-/, '')
+    const signal = mode.replace(/^(?:owned|group)-/, '')
     if (signal.startsWith('SIG')) {
       await stopWithPendingReplies(
         () =>
           new Promise((resolve, reject) => {
             process.once(signal, () => root.fiber.dispose().then(resolve, reject))
-            process.kill(process.pid, signal)
+            process.kill(mode.startsWith('group-') ? -process.pid : process.pid, signal)
           }),
       )
     } else await root.fiber.dispose()

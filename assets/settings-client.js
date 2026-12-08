@@ -638,7 +638,7 @@ window.__ModuleLoader__.load({
         forbidden: 'This DSH browser session is not allowed to perform that operation.',
         failed: 'The DingTalk request failed. Refresh to check the current state before retrying.',
         previous_host_release_unconfirmed:
-          'The DSH connection could not be started because the previous host did not confirm that it had released the connection. Contact your DSH administrator for help.',
+          'DSH could not verify that the previous runtime finished stopping. To avoid a duplicate connection, recovery was blocked. Ask your DSH administrator to check the previous runtime.',
         outcome_unknown:
           'DingTalk may have applied the change, but the result could not be confirmed. Refresh and check the current state before trying again.',
       },
@@ -822,7 +822,8 @@ window.__ModuleLoader__.load({
         not_bound: '此员工未连接到此 DSH 主机。',
         forbidden: '当前 DSH 浏览器会话无权执行此操作。',
         failed: '钉钉请求失败。重试前请先刷新并确认当前状态。',
-        previous_host_release_unconfirmed: '无法启动 DSH 连接：原宿主未确认释放连接。请联系 DSH 管理员处理。',
+        previous_host_release_unconfirmed:
+          '无法安全恢复 DSH 连接：未找到与旧实例匹配的停止凭据。为避免双实例，已保留原连接保护，请联系 DSH 管理员核查。',
         outcome_unknown: '钉钉可能已应用更改，但无法确认结果。请刷新并检查当前状态后再重试。',
       },
     }
@@ -2469,7 +2470,7 @@ window.__ModuleLoader__.load({
           ? null
           : state === 'unbound' && published
             ? ['connect', 'connect']
-            : state === 'stopped' && connection.bindingState === 'bound'
+            : ['stopped', 'blocked'].includes(state) && connection.bindingState === 'bound'
               ? ['restart', 'resumeConnection']
               : state === 'running' && connection.bindingState === 'bound'
                 ? ['stop', 'stop']

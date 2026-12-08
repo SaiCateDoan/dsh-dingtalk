@@ -14,8 +14,9 @@ function classifyDshWebCommand(command: string): {
 } {
   const directCommand = /^(?:\S*[/\\])?dsh\s+(?:web|--profile\s+web)(?:\s|$)/u.test(command)
   const packageRunner = /^(?:\S*[/\\])?(?:npm|npx|pnpm)\s+(?:exec\s+)?(?:--\s+)?dsh\s+web(?:\s|$)/u.test(command)
-  const nodeEntrypoint = /^(?:\S*[/\\])?node\s+\S*[/\\]dsh[/\\]lib[/\\]bin\.js\s+web(?:\s|$)/u.test(command)
-  const directEntrypoint = /^\S*[/\\]dsh[/\\]lib[/\\]bin\.js\s+web(?:\s|$)/u.test(command)
+  const nodeEntrypoint =
+    /^(?:\S*[/\\])?node\s+(?:\S*[/\\])?dsh(?:[/\\]lib[/\\]bin\.js)?\s+(?:web|--profile\s+web)(?:\s|$)/u.test(command)
+  const directEntrypoint = /^\S*[/\\]dsh[/\\]lib[/\\]bin\.js\s+(?:web|--profile\s+web)(?:\s|$)/u.test(command)
   const definite = directCommand || packageRunner || nodeEntrypoint || directEntrypoint
   const possible = definite || /(?:^|[\s/\\])dsh\s+(?:web|--profile\s+web)(?:\s|$)/u.test(command)
   return { definite, possible, nodeEntrypoint: nodeEntrypoint || directEntrypoint }

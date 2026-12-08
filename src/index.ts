@@ -50,6 +50,7 @@ import { DIGITAL_EMPLOYEE_PLUGIN_SERVICE, DigitalEmployeePlugins } from './digit
 export type { DigitalEmployeePlugin, DigitalEmployeePluginRegistry } from './digital-employee-plugins.js'
 import { serveEmployeeControl } from './digital-employee-control.js'
 import { EmployeeLease } from './digital-employee-lease.js'
+import { employeeReleaseReceipts } from './digital-employee-release-receipt.js'
 import { cardTarget } from './targets.js'
 import { DwsDigitalEmployeeSource, type DigitalEmployeeInbound } from './digital-employee-runtime.js'
 import {
@@ -139,6 +140,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const employees = new EmployeeRuntimeRegistry((employee, instanceId) =>
     startDigitalEmployee(ctx, config, employee, cwd, instanceId, employeePlugins, employeeMemory),
   )
+  const releaseReceipts = employeeReleaseReceipts()
   let controlReady = false
   try {
     await ctx.effect(async () => {
@@ -156,6 +158,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
               request.agentUuid,
               request,
             )
+          if (request.action === 'stop' && result.released) {
+            const previous = releaseReceipts.matching(request)
+            if (previous) return { ...result, runtimeInstanceId: previous }
+          }
           return result
         }
         const latest = await loadWebProfileConfig(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'))
@@ -581,7 +587,22 @@ async function startDigitalEmployee(
         await replySink.drain()
         await a2ui.drain()
         if (typeof detach === 'function') detach()
-        await lease.stop()
+        if (lease.wasAcquired) {
+          try {
+            employeeReleaseReceipts().record(employee, runtimeInstanceId)
+          } catch {
+            // A failed receipt must not prevent the normal DWS release handshake.
+            log('employee release receipt unavailable')
+          }
+        }
+        try {
+          await lease.stop()
+        } catch (error) {
+          // DSH drained this exact runtime. DWS still owns verification and
+          // clearance of the matching guard under its worker lock on restart.
+          if (employeeReleaseReceipts().matching(employee) !== runtimeInstanceId) throw error
+          log('employee drained; DWS release receipt pending reconciliation')
+        }
       })()),
   }
   return ownedRuntime

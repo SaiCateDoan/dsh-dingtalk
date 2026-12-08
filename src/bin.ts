@@ -9,6 +9,7 @@ import { stdin, stdout } from 'node:process'
 
 import { accountStateDir, DEFAULT_ACCOUNT_ID } from './accounts.js'
 import { ConsoleSetupUi } from './console-ui.js'
+import { requestEmployeeControl } from './digital-employee-control.js'
 import { collectDiagnostics, verifyDingTalkCredentials } from './diagnostics.js'
 import { collectDoctorReport } from './doctor-report.js'
 import { exactPackageSpec, packageName, packageVersion } from './package-info.js'
@@ -276,6 +277,33 @@ async function startWeb(ui: ConsoleSetupUi): Promise<number> {
       ui.note('请稍后用原来的管理方式重启 dsh web，使首次安装或升级生效。')
       return 0
     }
+    // Drain while the current host is still available, before DSH's short
+    // signal shutdown deadline begins. IPC stop leaves DWS desired state alone.
+    const config = await loadWebProfileConfig(dshHome())
+    const drained = await Promise.allSettled(
+      config.digitalEmployees
+        .filter((employee) => employee.enabled)
+        .map(async (employee) => {
+          const identity = {
+            protocolVersion: 1,
+            agentUuid: employee.agentUuid,
+            dwsProfile: employee.dwsProfile,
+            bindingRevision: employee.bindingRevision ?? 0,
+          }
+          const result = (await requestEmployeeControl({ ...identity, action: 'stop' }, stateDir())) as
+            (typeof identity & { released?: boolean; runtimeState?: string }) | undefined
+          if (
+            result?.released !== true ||
+            result.runtimeState !== 'stopped' ||
+            Object.entries(identity).some(([field, value]) => result[field as keyof typeof identity] !== value)
+          )
+            throw new Error('employee_release_unconfirmed')
+        }),
+    )
+    if (drained.some((result) => result.status === 'rejected')) {
+      ui.warn('未能确认所有数字员工已释放；没有停止现有宿主或启动新实例。请检查连接状态后再试。')
+      return 1
+    }
     if (!(await stopDshWeb(existing))) {
       ui.warn('未能确认现有 dsh web 已退出；为避免双实例，未启动新进程。')
       return 1
@@ -285,6 +313,10 @@ async function startWeb(ui: ConsoleSetupUi): Promise<number> {
       ui.note(`现有监督程序已经重新启动 dsh web（PID ${supervised.pid}），不会创建第二个实例。`)
       return 0
     }
+  }
+  if (dshWebStatus() !== 'stopped') {
+    ui.warn('无法确认本机没有其他 dsh web 实例；请使用原来的管理方式启动或重启。')
+    return 1
   }
 
   ui.note('即将在当前终端启动 dsh web；按 Ctrl+C 可安全停止。')

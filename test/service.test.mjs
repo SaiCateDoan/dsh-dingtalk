@@ -34,4 +34,11 @@ test('识别 shell 启动和 Node 直接执行的 dsh web，避免 setup 重复�
   assert.equal(dshWebStatusFromProbe(0, ' 901 1 /opt/homebrew/bin/dsh web\n'), 'running')
   assert.equal(dshWebStatusFromProbe(0, ' 902 1 sh -c echo dsh web\n'), 'unknown')
   assert.equal(findRunningDshWeb(' 902 1 sh -c echo dsh web\n'), undefined)
+  for (const args of ['web', '--profile web']) {
+    const command = `node /home/test/.local/bin/dsh ${args}`
+    const row = ` 903 1 ${command}\n`
+    assert.equal(dshWebStatusFromProbe(0, row), 'running')
+    assert.deepEqual(findRunningDshWeb(row), { pid: 903, command })
+    assert.equal(findRunningDshWeb(`${row} 904 1 dsh web\n`), undefined)
+  }
 })

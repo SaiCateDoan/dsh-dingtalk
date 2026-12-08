@@ -8,7 +8,10 @@ import test from 'node:test'
 import { EmployeeLease } from '../lib/digital-employee-lease.js'
 
 const privateText = 'PRIVATE_UPSTREAM_TEXT 不得进入日志的原始错误'
-async function fixture(t, { stderr = '', stdout = '', exitCode = 3, leased = false, signal = false } = {}) {
+async function fixture(
+  t,
+  { stderr = '', stdout = '', exitCode = 3, leased = false, signal = false, releaseCode = 0 } = {},
+) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'employee-lease-'))
   const bin = path.join(root, 'bin')
   await mkdir(bin)
@@ -21,7 +24,7 @@ process.stderr.write(${JSON.stringify(stderr)}, () => {
   if (${leased}) {
     process.stderr.write('[employee] leased\\n');
     process.stdin.resume();
-    process.stdin.on('end', () => process.exit(0));
+    process.stdin.on('end', () => process.exit(${releaseCode}));
   } else if (${signal}) {
     process.kill(process.pid, 'SIGTERM');
   } else process.exit(${exitCode});
@@ -38,13 +41,21 @@ process.stderr.write(${JSON.stringify(stderr)}, () => {
     () => losses++,
   )
   t.after(async () => {
-    await lease.stop()
+    await lease.stop().catch(() => undefined)
     if (originalPath === undefined) delete process.env.PATH
     else process.env.PATH = originalPath
     await rm(root, { recursive: true, force: true })
   })
   return { lease, losses: () => losses }
 }
+
+test('已取得租约且 DWS 未成功确认释放时，不能报告已释放', { skip: process.platform === 'win32' }, async (t) => {
+  const { lease } = await fixture(t, { leased: true, releaseCode: 3 })
+  await lease.start()
+  const first = lease.stop()
+  await assert.rejects(first, /employee_lease_release_unconfirmed/)
+  assert.equal(lease.stop(), first)
+})
 
 for (const [name, options] of [
   [

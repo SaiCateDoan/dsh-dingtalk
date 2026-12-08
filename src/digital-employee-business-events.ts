@@ -243,6 +243,7 @@ export class BusinessEventSubscription {
     try {
       child = spawn(command, [...(argsPrefix ?? []), '--profile', profile, ...businessEventConsumerArgs(kind)], {
         shell: false,
+        detached: process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
         env: sanitizedDwsEnvironment(process.env),
       })
