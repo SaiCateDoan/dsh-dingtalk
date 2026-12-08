@@ -52,6 +52,10 @@ interface DispatchIdentity {
 
 const dispatchIdentities = new WeakMap<HostToolExecution, DispatchIdentity>()
 
+// DSH adds these host-generated messages to the inbox without a new user prompt.
+// Keep this an allowlist: API/user/retry and unknown sources still revoke the turn.
+const hostContextSources = new Set(['runtime-context', 'skill-catalog', 'time-context', 'subagent-settled'])
+
 function currentDispatch(exec: HostToolExecution): DispatchIdentity | undefined {
   const active = dispatchIdentities.get(exec)
   if (active && exec.agent === active.agent && !active.turnSignal.aborted && !exec.signal.aborted) return active
@@ -186,6 +190,7 @@ export class DigitalEmployeeIdentities {
     const parents = new Set<symbol>()
     let closed = false
     let claimed = false
+    const discarded = new Set<string>()
     let active: { turn: number; signal: AbortSignal } | undefined
     const invalidate = () => {
       active = undefined
@@ -202,22 +207,41 @@ export class DigitalEmployeeIdentities {
     }
     try {
       off.push(
+        agent.ctx.on('agent/inbox/discarded', ({ agent: owner, message }) => {
+          // Queue edits preserve the original id and source, but replace its text.
+          if (owner === agent && (message.id === hostMessageId || hostContextSources.has(message.source?.kind ?? '')))
+            discarded.add(message.id)
+        }),
+      )
+      off.push(
         agent.ctx.on(
           'agent/pre-step',
           async (step, next) => {
             if (closed || step.agent !== agent) return next()
-            const users = (messages: typeof step.messages) =>
-              messages.filter(({ source }) => source?.kind !== 'runtime-context')
-            const original = users(step.messages)
+            const externalInputs = (messages: typeof step.messages) =>
+              messages.filter(
+                ({ id, source }) =>
+                  discarded.has(id) ||
+                  !source ||
+                  !hostContextSources.has(source.kind) ||
+                  (source.kind === 'subagent-settled' && step.step === 1),
+              )
+            const original = externalInputs(step.messages)
             const claims = original.some(({ id }) => id === hostMessageId)
             if (active && (step.turn !== active.turn || step.signal !== active.signal || original.length > 0))
               invalidate()
-            const candidate = !claimed && claims && original.length === 1 && step.step === 1
+            const candidate =
+              !claimed && claims && !discarded.has(hostMessageId) && original.length === 1 && step.step === 1
             if (claims) claimed = true
             const decision = await next()
             if (closed || decision.kind !== 'enter' || step.signal.aborted) return decision
-            const admitted = users(decision.messages)
-            if (candidate && admitted.length === 1 && admitted[0]?.id === hostMessageId) {
+            const admitted = externalInputs(decision.messages)
+            if (
+              candidate &&
+              !discarded.has(hostMessageId) &&
+              admitted.length === 1 &&
+              admitted[0]?.id === hostMessageId
+            ) {
               active = { turn: step.turn, signal: step.signal }
             } else if (admitted.length > 0 && active) invalidate()
             return decision

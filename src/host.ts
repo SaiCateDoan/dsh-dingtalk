@@ -143,6 +143,10 @@ export interface HostAgentContext {
     options?: { readonly prepend?: boolean },
   ): () => void
   on(name: 'session/event', listener: (session: HostSession, event: HostSessionEvent) => void): () => void
+  on(
+    name: 'agent/inbox/discarded',
+    listener: (event: { readonly agent: HostAgent; readonly message: HostProposedStep['messages'][number] }) => void,
+  ): () => void
   /** Register a fail-closed approval answerer scoped to this Agent. */
   on(
     name: 'approval/request',

@@ -63,7 +63,7 @@ function agentFixture() {
       activeController.abort()
     },
     proposed(turn, step, ids, options = {}) {
-      const messages = ids.map(user)
+      const messages = ids.map((value) => (typeof value === 'string' ? user(value) : value))
       return run(
         'agent/pre-step',
         { agent, turn, step, messages, signal: this.signal },
@@ -73,6 +73,9 @@ function agentFixture() {
             messages: [...messages, { id: 'injected', source: { kind: 'runtime-context' } }],
           },
       )
+    },
+    discard(message) {
+      for (const handler of events.get('agent/inbox/discarded') ?? []) handler({ agent, message })
     },
     dispatch(exec, body) {
       return run('tools/execute', exec, body)
@@ -158,6 +161,34 @@ test('authorization is available only for the exact host execution of its admitt
   dispose()
 })
 
+test('host context and subagent completion preserve the admitted turn, but external steering revokes it', async (t) => {
+  const store = new DigitalEmployeeIdentities(await tempDir(t), fixture)
+  const a = agentFixture()
+  bind(store, a.agent, 'host-inbound', event({ conversationType: 'direct' }))
+  const context = (kind) => ({ id: `synthetic-${kind}`, source: { kind } })
+  const exec = { agent: a.agent, signal: a.signal, token: Symbol() }
+  const lookup = digitalEmployeeAuthorizations.current
+  await a.proposed(1, 1, ['host-inbound', context('time-context'), context('skill-catalog')])
+  await a.dispatch(exec, async () => assert.equal(lookup(exec)?.conversationType, 'direct'))
+  await a.proposed(1, 2, [context('subagent-settled')])
+  await a.dispatch(exec, async () => {
+    const nested = { agent: a.agent, signal: new AbortController().signal, parent: exec.token }
+    await a.dispatch(nested, async () => assert.equal(lookup(nested)?.senderOpenDingTalkId, sender))
+  })
+  await a.proposed(1, 3, [context('subagent-settled'), 'web-steer'])
+  await a.dispatch(exec, async () => assert.equal(lookup(exec), undefined))
+  await a.proposed(1, 4, [context('subagent-settled')])
+  await a.dispatch(exec, async () => assert.equal(lookup(exec), undefined))
+
+  bind(store, a.agent, 'next-inbound')
+  await a.proposed(2, 1, ['next-inbound'])
+  await a.dispatch(exec, async () => assert.ok(lookup(exec)))
+  const settlement = context('subagent-settled')
+  a.discard(settlement)
+  await a.proposed(2, 2, [{ ...settlement, content: [{ type: 'text', text: 'edited' }] }])
+  await a.dispatch(exec, async () => assert.equal(lookup(exec), undefined))
+})
+
 test('rejects unaccepted, mixed, replaced, or cancelled input; stop revokes an in-flight dispatch', async (t) => {
   const store = new DigitalEmployeeIdentities(await tempDir(t), fixture)
   const a = agentFixture()
@@ -169,6 +200,11 @@ test('rejects unaccepted, mixed, replaced, or cancelled input; stop revokes an i
   const exec = { agent: a.agent, signal: a.signal, token: Symbol() }
   await a.dispatch(exec, async () => assert.equal(lookup(exec), undefined))
   mixed.dispose()
+  const edited = bind(store, a.agent, 'edited')
+  a.discard({ id: 'edited', source: { kind: 'user' } })
+  await a.proposed(1, 1, ['edited'])
+  await a.dispatch(exec, async () => assert.equal(lookup(exec), undefined))
+  edited.dispose()
   const replaced = bind(store, a.agent, 'replaced')
   await a.proposed(2, 1, ['replaced'], { decision: { kind: 'enter', messages: [{ id: 'new-web-message' }] } })
   await a.dispatch(exec, async () => assert.equal(lookup(exec), undefined))
